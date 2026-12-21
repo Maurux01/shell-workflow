@@ -125,3 +125,7 @@ Revisa también los backups con timestamp que pueda haber creado `i3dots` en
 - Si instalas también [i3dots](https://github.com/Maurux01/i3dots), omite el
   módulo `kitty` para no sobrescribir la configuración que i3dots enlaza con
   GNU Stow.
+- El `.bashrc` comprueba con `command -v` si `starship`, `gh` y `hstr` existen
+  antes de cargar sus completions/inits. Con `--skip-tools` no habrá errores
+  de `orden no encontrada`, pero tampoco habrá prompt de starship hasta que
+  instales el binario (por ejemplo, bajando el release a `~/.local/bin`).
