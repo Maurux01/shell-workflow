@@ -146,20 +146,25 @@ bind 'set menu-complete-display-prefix on'
 # AUTOCOMPLETE
 # ==========================================
 
-# Starship autocomplete
-source <(starship completions bash)
-
-# GitHub CLI autocomplete
-source <(gh completion -s bash)
-
-# HSTR autocomplete
-source <(hstr --show-bash-configuration)
+# Autocompletados: solo si el binario existe (tools.sh es opcional).
+# Así el .bashrc funciona aunque se instale con --skip-tools/--no-sudo.
+if command -v starship >/dev/null 2>&1; then
+    source <(starship completions bash)
+fi
+if command -v gh >/dev/null 2>&1; then
+    source <(gh completion -s bash)
+fi
+if command -v hstr >/dev/null 2>&1; then
+    source <(hstr --show-bash-configuration)
+fi
 
 # ==========================================
 # STARSHIP PROMPT
 # ==========================================
 
-eval "$(starship init bash)"
+if command -v starship >/dev/null 2>&1; then
+    eval "$(starship init bash)"
+fi
 
 # ==========================================
 # ENVIRONMENT
@@ -178,8 +183,8 @@ export PATH="$HOME/.local/bin:$PATH"
 # kitty con gráficos -> protocolo kitty; terminal normal + chafa -> color;
 # sin gráficos -> ASCII. Se activa con cada `fastfetch`.
 
-export FF_UTILS_DIR="$HOME/shell-workflow/utils"
-export FF_RANDOMIZER="$HOME/shell-workflow/randomizer.sh"
+export FF_UTILS_DIR="$HOME/.config/fastfetch/utils"
+export FF_RANDOMIZER="$HOME/.local/bin/ff-random"
 
 # Fallback si el repo está en otra ruta (ej. checkout distinto)
 if [ ! -x "$FF_RANDOMIZER" ]; then
