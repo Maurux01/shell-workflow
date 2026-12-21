@@ -32,6 +32,7 @@
 #   ./install.sh --with-tools     # corre tools.sh sin preguntar
 #   ./install.sh --skip-tools     # no corre tools.sh sin preguntar
 #   ./install.sh --only=fastfetch # solo instala ese módulo
+#   ./install.sh --no-sudo        # copia configs sin exigir sudo (útil desde i3dots)
 #   ./install.sh -h | --help
 
 set -u
@@ -45,6 +46,7 @@ log_error()   { echo -e "${RED}[ERROR]${NC} $1" >&2; }
 
 REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd)"
 AUTO_YES=0
+NO_SUDO=0       # 1 = no exigir sudo (solo copiar configs)
 WITH_TOOLS=""   # "" = preguntar, "yes"/"no" = forzado
 ONLY=""         # "" = todo, o lista separada por comas: tmux,starship,kitty,cava,fastfetch,bashrc,randomizer
 CANCELLED=0
@@ -57,6 +59,7 @@ for arg in "$@"; do
     case "$arg" in
         -h|--help) usage; exit 0 ;;
         -y|--yes|--force) AUTO_YES=1 ;;
+        --no-sudo) NO_SUDO=1 ;;
         --with-tools) WITH_TOOLS="yes" ;;
         --skip-tools|--no-tools) WITH_TOOLS="no" ;;
         --only=*) ONLY="${arg#--only=}" ;;
@@ -396,6 +399,11 @@ install_bashrc() {
 ensure_sudo() {
     command -v sudo >/dev/null 2>&1 || return 0
     if (( EUID == 0 )); then return 0; fi
+    # Sin herramientas que instalar, sudo no es necesario: solo copiamos configs.
+    if (( NO_SUDO )) || [[ "$WITH_TOOLS" == "no" ]] || ! wants_module "tools"; then
+        log_info "Sin instalación de paquetes: no se necesita sudo."
+        return 0
+    fi
     log_info "Se necesita sudo para instalar paquetes (una sola vez)..."
     sudo -v || { log_error "Sin sudo no se puede continuar."; exit 1; }
     ( while kill -0 $$ 2>/dev/null; do sudo -n true 2>/dev/null; sleep 45; done ) &
