@@ -77,7 +77,7 @@ do_install() {
     else
         log_info "Clonando shell-workflow en $REPO_DIR ..."
         rm -rf "$REPO_DIR"
-        git clone --depth 1 --branch "$REF" "$REPO_DIR"
+        git clone --depth 1 --branch "$REF" "$REPO_URL" "$REPO_DIR"
     fi
 
     chmod +x "$REPO_DIR/install.sh" "$REPO_DIR/tools.sh" "$REPO_DIR/randomizer.sh" "$REPO_DIR/setup.sh" 2>/dev/null || true
