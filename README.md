@@ -12,8 +12,19 @@ backup de `.bashrc`.
 
 ## Instalación
 
-Recomendado (el instalador hace preguntas por `stdin`, así que conviene
-mantener la terminal):
+### Rápida (curl)
+
+Instala (clona el repo en `~/.local/share/shell-workflow` y ejecuta el instalador):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Maurux01/shell-workflow/main/setup.sh | bash -s -- install -- --no-sudo --skip-tools --yes
+```
+
+> Al usar `curl … | bash` no hay TTY para preguntas, por eso se pasan flags.
+> Quita `--skip-tools` si quieres que también instale herramientas (pedirá `sudo`).
+> Puedes cambiar el destino con `SHELL_WORKFLOW_DIR` y la rama con `SHELL_WORKFLOW_REF`.
+
+Si quieres el instalador interactivo (recomendado), clona y ejecútalo en tu terminal:
 
 ```sh
 git clone --depth 1 https://github.com/Maurux01/shell-workflow.git
@@ -22,14 +33,11 @@ chmod +x install.sh tools.sh
 ./install.sh
 ```
 
-También puedes ejecutarlo sin clonar, conservando la interactividad:
+También puedes ejecutarlo sin clonar previamente, conservando la interactividad:
 
 ```sh
 bash <(curl -fsSL https://raw.githubusercontent.com/Maurux01/shell-workflow/main/install.sh)
 ```
-
-> Evita `curl … | bash`: en ese caso `stdin` es el propio script y las
-> preguntas no funcionan. Usa flags que no pidan confirmación (ver abajo).
 
 Sin permisos `sudo`, instala solo las configuraciones:
 
@@ -106,13 +114,25 @@ Dentro de tmux, pulsa `Ctrl+b` y luego `I` para instalar los plugins de TPM.
 
 ## Desinstalación
 
-No hay script de desinstalación. Para volver atrás:
+### Rápida (curl)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Maurux01/shell-workflow/main/setup.sh | bash -s -- uninstall -- --yes
+```
+
+Esto restaura `~/.bashrc` desde `~/.bashrc.bak` (si existe), elimina las configs
+instaladas (`tmux`, `starship`, `kitty`, `cava`, `fastfetch`, `ff-random`) y borra
+la copia del repo en `~/.local/share/shell-workflow`. **No** desinstala paquetes del
+sistema que haya puesto `tools.sh`.
+
+### Manual
 
 ```sh
 mv ~/.bashrc.bak ~/.bashrc          # si se reemplazó .bashrc
 rm -f ~/.tmux.conf ~/.config/starship.toml ~/.config/cava/config
 rm -f ~/.config/kitty/kitty.conf ~/.local/bin/ff-random
 rm -rf ~/.config/fastfetch ~/.tmux/plugins/tpm
+rm -rf ~/.local/share/shell-workflow
 ```
 
 Revisa también los backups con timestamp que pueda haber creado `i3dots` en
