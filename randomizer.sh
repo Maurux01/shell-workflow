@@ -121,8 +121,8 @@ _chafa_render() { # $1 = imagen -> imprime ruta del txt cacheado o falla
 # Regla única: nada supera LOGO_W columnas x LOGO_H líneas.
 # - Quita \r (los sprites de colorscripts vienen con CRLF).
 # - Limita alto con head (los small/ ~19 líneas salen completos, large/ ~36 se recortan).
-# - Limita ancho con cut SOLO si no hay secuencias ANSI: cortar un \x1b[...m
-#   a mitad lo rompería y saldría basura. El ancho de los ANSI lo recorta
+# - Limita ancho SOLO si no hay secuencias ANSI: cortar bytes/caracteres a mitad
+#   rompe UTF-8 (braille/bloques) y deja basura. El ancho de los ANSI lo recorta
 #   fastfetch con logo.width del config (40).
 _normalize_text() { # $1 = src -> imprime ruta del temporal normalizado
     local src="$1" tmp
@@ -130,7 +130,19 @@ _normalize_text() { # $1 = src -> imprime ruta del temporal normalizado
     if grep -q $'\x1b' -- "$src" 2>/dev/null; then
         tr -d '\r' < "$src" | head -n "$LOGO_H" > "$tmp"
     else
-        head -n "$LOGO_H" -- "$src" | cut -c "1-$LOGO_W" | tr -d '\r' > "$tmp"
+        if command -v python3 >/dev/null 2>&1; then
+            tr -d '\r' < "$src" | head -n "$LOGO_H" | python3 -c '
+import sys
+w = int(sys.argv[1])
+for line in sys.stdin:
+    line = line.rstrip("\n")
+    # Trunca por caracteres Unicode (no bytes) para no romper UTF-8.
+    print(line[:w])
+' "$LOGO_W" > "$tmp"
+        else
+            # Fallback: sin python, no truncamos ancho para evitar romper UTF-8.
+            head -n "$LOGO_H" -- "$src" | tr -d '\r' > "$tmp"
+        fi
     fi
     [[ -s "$tmp" ]] || cp -- "$src" "$tmp"
     printf '%s' "$tmp"
