@@ -17,12 +17,13 @@ set -u
 # - ASCII grandes (hasta 100 cols x 41 líneas) -> recortados a esto.
 # - colorscripts small (~36x19) -> salen completos.
 # - colorscripts large (~72x36) -> recortados de alto a LOGO_H; el ancho lo
-#   recorta fastfetch vía logo.width (cortar ANSI con `cut` rompería colores).
+#   recorta fastfetch vía logo.width.
 # - png/gif/jpg vía chafa CLI -> --size LOGO_WxLOGO_H.
 # - png/gif en kitty -> fastfetch los escala a logo.width/height del config.
 # Debe coincidir con logo.width/height de fastfetch/config.jsonc.
-LOGO_W=40
-LOGO_H=20
+# Tamaño S (render): pequeño para que no domine la terminal.
+LOGO_W=28
+LOGO_H=14
 
 # ──1. Localizar base de utils ─────────────────────────────────
 # Orden: $FF_UTILS_DIR > ~/shell-workflow/utils > ~/.config/fastfetch/utils
@@ -106,7 +107,7 @@ _chafa_render() { # $1 = imagen -> imprime ruta del txt cacheado o falla
     command -v chafa >/dev/null 2>&1 || return 1
     command -v md5sum >/dev/null 2>&1 || return 1
     mkdir -p "$CHAFA_CACHE" 2>/dev/null || return 1
-    key="$(printf '%s|%sx%s' "$src" "$LOGO_W" "$LOGO_H" | md5sum | cut -d' ' -f1)"
+    key="$(printf '%s|%sx%s|v2' "$src" "$LOGO_W" "$LOGO_H" | md5sum | cut -d' ' -f1)"
     cache="$CHAFA_CACHE/$key.txt"
     if [[ ! -s "$cache" || "$src" -nt "$cache" ]]; then
         if ! chafa --format symbols --symbols block --colors full --animate off --size "${LOGO_W}x${LOGO_H}" "$src" >"$cache" 2>/dev/null; then
@@ -128,21 +129,38 @@ _normalize_text() { # $1 = src -> imprime ruta del temporal normalizado
     local src="$1" tmp
     tmp="$(mktemp "${TMPDIR:-/tmp}/ff-random-txt.XXXXXX")"
     if grep -q $'\x1b' -- "$src" 2>/dev/null; then
+        # ANSI (colorscripts): normalizar CRLF y limitar alto. No recortar ancho
+        # a mano (rompería escapes); fastfetch lo limita con logo.width.
         tr -d '\r' < "$src" | head -n "$LOGO_H" > "$tmp"
     else
+        # ASCII plano (UTF-8): truncar por CARACTERES (no bytes) y rellenar con
+        # espacios a ancho fijo. El padding evita que glifos de ancho variable
+        # (braille/bloques) desalineen el panel de módulos en fastfetch.
         if command -v python3 >/dev/null 2>&1; then
-            tr -d '\r' < "$src" | head -n "$LOGO_H" | python3 -c '
-import sys
+            tr -d '\r' < "$src" | head -n "$LOGO_H" | python3 -c 'import sys
 w = int(sys.argv[1])
 for line in sys.stdin:
     line = line.rstrip("\n")
-    # Trunca por caracteres Unicode (no bytes) para no romper UTF-8.
-    print(line[:w])
+    chars = list(line)
+    if len(chars) > w:
+        line = "".join(chars[:w])
+    else:
+        line = line + (" " * (w - len(chars)))
+    print(line)
 ' "$LOGO_W" > "$tmp"
         else
             # Fallback: sin python, no truncamos ancho para evitar romper UTF-8.
             head -n "$LOGO_H" -- "$src" | tr -d '\r' > "$tmp"
         fi
+    fi
+    # Asegurar que el logo tenga LOGO_H líneas (padding vertical) para tamaño estable.
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c 'import sys
+path, h, w = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+lines = lines[:h] + ([" " * w] * max(0, h - len(lines)))
+open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+' "$tmp" "$LOGO_H" "$LOGO_W"
     fi
     [[ -s "$tmp" ]] || cp -- "$src" "$tmp"
     printf '%s' "$tmp"
