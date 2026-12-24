@@ -14,16 +14,16 @@ set -u
 
 # ──0. Medida única del workflow ──────────────────────────────
 # TODO logo pasa por aquí: nada supera LOGO_W x LOGO_H.
-# - ASCII grandes (hasta 100 cols x 41 líneas) -> recortados a esto.
-# - colorscripts small (~36x19) -> salen completos.
-# - colorscripts large (~72x36) -> recortados de alto a LOGO_H; el ancho lo
-#   recorta fastfetch vía logo.width.
+# - ASCII: se renderizan en un lienzo S (recorte por caracteres + padding) para
+#   que nunca desborden ni rompan el layout. (solo render; no toca el asset)
+# - colorscripts (pokémon): TODOS en tamaño S (incluidos los "large").
 # - png/gif/jpg vía chafa CLI -> --size LOGO_WxLOGO_H.
 # - png/gif en kitty -> fastfetch los escala a logo.width/height del config.
 # Debe coincidir con logo.width/height de fastfetch/config.jsonc.
 # Tamaño S (render): pequeño para que no domine la terminal.
-LOGO_W=28
-LOGO_H=14
+# (solo escala/recorte de render; no modifica los assets)
+LOGO_W=30
+LOGO_H=12
 
 # ──1. Localizar base de utils ─────────────────────────────────
 # Orden: $FF_UTILS_DIR > ~/shell-workflow/utils > ~/.config/fastfetch/utils
@@ -103,15 +103,17 @@ _logo_type_for() { # $1 = extensión (cualquier mayúsculas)
 # mostramos con --logo-type file. El cache evita re-renderizar cada fetch.
 CHAFA_CACHE="${TMPDIR:-/tmp}/ff-random-chafa"
 _chafa_render() { # $1 = imagen -> imprime ruta del txt cacheado o falla
-    local src="$1" key cache
+    local src="$1" key cache w h
+    w="${LOGO_W_CUR:-$LOGO_W}"
+    h="${LOGO_H_CUR:-$LOGO_H}"
     command -v chafa >/dev/null 2>&1 || return 1
     command -v md5sum >/dev/null 2>&1 || return 1
     mkdir -p "$CHAFA_CACHE" 2>/dev/null || return 1
-    key="$(printf '%s|%sx%s|v2' "$src" "$LOGO_W" "$LOGO_H" | md5sum | cut -d' ' -f1)"
+    key="$(printf '%s|%sx%s|v3' "$src" "$w" "$h" | md5sum | cut -d' ' -f1)"
     cache="$CHAFA_CACHE/$key.txt"
     if [[ ! -s "$cache" || "$src" -nt "$cache" ]]; then
-        if ! chafa --format symbols --symbols block --colors full --animate off --size "${LOGO_W}x${LOGO_H}" "$src" >"$cache" 2>/dev/null; then
-            chafa --format symbols --symbols block --colors full --size "${LOGO_W}x${LOGO_H}" "$src" >"$cache" 2>/dev/null || return 1
+        if ! chafa --format symbols --symbols block --colors full --animate off --size "${w}x${h}" "$src" >"$cache" 2>/dev/null; then
+            chafa --format symbols --symbols block --colors full --size "${w}x${h}" "$src" >"$cache" 2>/dev/null || return 1
         fi
         [[ -s "$cache" ]] || return 1
     fi
@@ -125,19 +127,19 @@ _chafa_render() { # $1 = imagen -> imprime ruta del txt cacheado o falla
 # - Limita ancho SOLO si no hay secuencias ANSI: cortar bytes/caracteres a mitad
 #   rompe UTF-8 (braille/bloques) y deja basura. El ancho de los ANSI lo recorta
 #   fastfetch con logo.width del config (40).
-_normalize_text() { # $1 = src -> imprime ruta del temporal normalizado
-    local src="$1" tmp
+_normalize_text() { # $1 = src  $2 = max_w  $3 = max_h -> imprime ruta del temporal normalizado
+    local src="$1" max_w="${2:-$LOGO_W}" max_h="${3:-$LOGO_H}" tmp
     tmp="$(mktemp "${TMPDIR:-/tmp}/ff-random-txt.XXXXXX")"
     if grep -q $'\x1b' -- "$src" 2>/dev/null; then
         # ANSI (colorscripts): normalizar CRLF y limitar alto. No recortar ancho
-        # a mano (rompería escapes); fastfetch lo limita con logo.width.
-        tr -d '\r' < "$src" | head -n "$LOGO_H" > "$tmp"
+        # a mano (rompería escapes); fastfetch lo limita con logo.width/height.
+        tr -d '\r' < "$src" | head -n "$max_h" > "$tmp"
     else
-        # ASCII plano (UTF-8): truncar por CARACTERES (no bytes) y rellenar con
-        # espacios a ancho fijo. El padding evita que glifos de ancho variable
-        # (braille/bloques) desalineen el panel de módulos en fastfetch.
+        # ASCII plano (UTF-8): truncar por CARACTERES (no bytes) para no romper
+        # UTF-8 ni desbordar el panel, y rellenar a un lienzo fijo (S) para que
+        # el layout sea estable. Solo render: no toca el asset original.
         if command -v python3 >/dev/null 2>&1; then
-            tr -d '\r' < "$src" | head -n "$LOGO_H" | python3 -c 'import sys
+            tr -d '\r' < "$src" | head -n "$max_h" | python3 -c 'import sys
 w = int(sys.argv[1])
 for line in sys.stdin:
     line = line.rstrip("\n")
@@ -147,31 +149,34 @@ for line in sys.stdin:
     else:
         line = line + (" " * (w - len(chars)))
     print(line)
-' "$LOGO_W" > "$tmp"
+' "$max_w" > "$tmp"
         else
-            # Fallback: sin python, no truncamos ancho para evitar romper UTF-8.
-            head -n "$LOGO_H" -- "$src" | tr -d '\r' > "$tmp"
+            # Fallback sin python: no truncar ancho (evita romper UTF-8).
+            head -n "$max_h" -- "$src" | tr -d '\r' > "$tmp"
         fi
     fi
-    # Asegurar que el logo tenga LOGO_H líneas (padding vertical) para tamaño estable.
+    # Asegurar lienzo fijo LOGO_H x LOGO_W (padding vertical) para tamaño estable.
     if command -v python3 >/dev/null 2>&1; then
         python3 -c 'import sys
 path, h, w = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
-lines = lines[:h] + ([" " * w] * max(0, h - len(lines)))
+lines = [ (l[:w] + (" " * max(0, w - len(list(l))))) for l in lines[:h] ]
+lines = lines + ([" " * w] * max(0, h - len(lines)))
 open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
-' "$tmp" "$LOGO_H" "$LOGO_W"
+' "$tmp" "$max_h" "$max_w"
     fi
     [[ -s "$tmp" ]] || cp -- "$src" "$tmp"
     printf '%s' "$tmp"
 }
 
 # Fija LOGO_SOURCE/LOGO_TYPE para una ruta elegida, con chafa si aplica.
+# Usa LOGO_W_CUR/LOGO_H_CUR (tamaño de render actual según categoría).
 _apply_logo() { # $1 = ruta elegida
+    local w="${LOGO_W_CUR:-$LOGO_W}" h="${LOGO_H_CUR:-$LOGO_H}"
     # Sin extensión = sprite de colorscripts / arte ANSI -> normalizar + file-raw
     # (file-raw: sin reemplazo de placeholders $[1-9], las secuencias quedan intactas).
     if [[ "${1##*/}" != *.* ]]; then
-        LOGO_SOURCE="$(_normalize_text "$1")"
+        LOGO_SOURCE="$(_normalize_text "$1" "$w" "$h")"
         LOGO_TYPE="file-raw"
         return 0
     fi
@@ -180,7 +185,7 @@ _apply_logo() { # $1 = ruta elegida
     LOGO_TYPE="$(_logo_type_for "$e")"
     # txt/ascii: normalizar tamaño (se mantiene type file para los $1..$9 de color).
     case "$e" in
-        txt|ascii|ans|nfo) LOGO_SOURCE="$(_normalize_text "$1")" ;;
+        txt|ascii|ans|nfo) LOGO_SOURCE="$(_normalize_text "$1" "$w" "$h")" ;;
     esac
     if (( ! FF_KITTY_IMG )) && (( HAS_CHAFA )); then
         case "$e" in
@@ -201,6 +206,18 @@ BASE_CONFIG=""
 for cfg in "$HOME/.config/fastfetch/config.jsonc" "$_SCRIPT_DIR/fastfetch/config.jsonc"; do
     if [[ -f "$cfg" ]]; then BASE_CONFIG="$cfg"; break; fi
 done
+
+# Sizing por tipo de logo (solo render). TODO en tamaño S.
+# (los colorscripts "large" son nativos ~44x23 pero se renderizan en S igual;
+# solo cambia el render, los assets no se tocan)
+LOGO_W_IMG="$LOGO_W"
+LOGO_H_IMG="$LOGO_H"
+LOGO_W_TXT="$LOGO_W"
+LOGO_H_TXT="$LOGO_H"
+LOGO_W_CS_SMALL="$LOGO_W"
+LOGO_H_CS_SMALL="$LOGO_H"
+LOGO_W_CS_LARGE="$LOGO_W"
+LOGO_H_CS_LARGE="$LOGO_H"
 
 # ──2b. Animación de gif solo si fastfetch la soporta (>= 2.69) ──
 # El flag --logo-animation-frame / clave animationFrame no existe en
@@ -355,6 +372,37 @@ fi
 EXT="${PICK##*.}"
 EXT="$(printf '%s' "$EXT" | tr '[:upper:]' '[:lower:]')"
 
+# Tamaño de render según categoría (solo render; no toca assets).
+# - TXT/IMG/GIF: tamaño S base.
+# - CS (colorscripts "pokémon"): small cabe en S; large se muestra un poco
+#   más grande para legibilidad pero sigue acotado.
+LOGO_W_CUR="$LOGO_W"
+LOGO_H_CUR="$LOGO_H"
+case "${CHOSEN_CAT:-}" in
+    CS)
+        if [[ "$PICK" == *"/colorscripts/large/"* ]]; then
+            LOGO_W_CUR="$LOGO_W_CS_LARGE"; LOGO_H_CUR="$LOGO_H_CS_LARGE"
+        else
+            LOGO_W_CUR="$LOGO_W_CS_SMALL"; LOGO_H_CUR="$LOGO_H_CS_SMALL"
+        fi
+        ;;
+    TXTS) LOGO_W_CUR="$LOGO_W_TXT"; LOGO_H_CUR="$LOGO_H_TXT" ;;
+    IMGS|GIFS|VIDS|LEGACY) LOGO_W_CUR="$LOGO_W_IMG"; LOGO_H_CUR="$LOGO_H_IMG" ;;
+esac
+# Si se forzó FF_CATEGORY, inferir sizing.
+if [[ -n "${FF_CATEGORY:-}" && -z "${CHOSEN_CAT:-}" ]]; then
+    case "${FF_CATEGORY^^}" in
+        CS)
+            if [[ "$PICK" == *"/colorscripts/large/"* ]]; then
+                LOGO_W_CUR="$LOGO_W_CS_LARGE"; LOGO_H_CUR="$LOGO_H_CS_LARGE"
+            else
+                LOGO_W_CUR="$LOGO_W_CS_SMALL"; LOGO_H_CUR="$LOGO_H_CS_SMALL"
+            fi ;;
+        TXTS) LOGO_W_CUR="$LOGO_W_TXT"; LOGO_H_CUR="$LOGO_H_TXT" ;;
+        *) LOGO_W_CUR="$LOGO_W_IMG"; LOGO_H_CUR="$LOGO_H_IMG" ;;
+    esac
+fi
+
 # Tipo de logo según extensión + capacidades del terminal
 # (con chafa las imágenes se pre-renderizan a texto cacheado)
 _apply_logo "$PICK"
@@ -401,16 +449,19 @@ case "$EXT" in
 esac
 
 # ──7. Ejecutar (command evita recursión con function fastfetch) ─
+# Pasamos width/height por CLI para respetar el sizing por categoría (S).
+# (la config queda como default S; el CLI la sobreescribe solo en esta llamada)
+FF_SIZE_ARGS=(--logo-width "${LOGO_W_CUR:-$LOGO_W}" --logo-height "${LOGO_H_CUR:-$LOGO_H}")
 if (( DEBUG )); then
     echo "[ff-random] DEBUG pick=$PICK" >&2
     echo "[ff-random] DEBUG type=$LOGO_TYPE source=$LOGO_SOURCE" >&2
-    echo "[ff-random] DEBUG config=${BASE_CONFIG:-<default>} (logo ${LOGO_W}x${LOGO_H})" >&2
+    echo "[ff-random] DEBUG config=${BASE_CONFIG:-<default>} (logo ${LOGO_W_CUR:-$LOGO_W}x${LOGO_H_CUR:-$LOGO_H})" >&2
     exit 0
 fi
 if [[ -n "$BASE_CONFIG" ]]; then
-    command fastfetch --config "$BASE_CONFIG" --logo-type "$LOGO_TYPE" --logo "$LOGO_SOURCE" "${FF_ANIM_ARGS[@]}" "$@"
+    command fastfetch --config "$BASE_CONFIG" --logo-type "$LOGO_TYPE" --logo "$LOGO_SOURCE" "${FF_SIZE_ARGS[@]}" "${FF_ANIM_ARGS[@]}" "$@"
     exit $?
 else
-    command fastfetch --logo-type "$LOGO_TYPE" --logo "$LOGO_SOURCE" "${FF_ANIM_ARGS[@]}" "$@"
+    command fastfetch --logo-type "$LOGO_TYPE" --logo "$LOGO_SOURCE" "${FF_SIZE_ARGS[@]}" "${FF_ANIM_ARGS[@]}" "$@"
     exit $?
 fi

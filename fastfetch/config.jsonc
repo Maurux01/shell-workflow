@@ -22,13 +22,14 @@
     // - width/height SIEMPRE fijados: sin esto el gif sale a tamaño natural
     //   y hace scroll/corte (wiki Troubleshooting #2 y #5).
     //   Tamaño de render "S": pequeño, no daña los assets (solo escala/limita).
+    //   Los "large" (pokémon/colorscripts) también se fuerzan a S aquí.
     //   Debe coincidir con LOGO_W/LOGO_H de randomizer.sh.
     // Si el gif no sale y ves el logo builtin: `fastfetch --show-errors`
     // (en Linux el tipo kitty necesita fastfetch compilado con imagemagick).
     "type": "kitty",
     "source": "~/.config/fastfetch/logos/utils/*",
-    "width": 28,
-    "height": 14,
+    "width": 30,
+    "height": 12,
     "color": {
       "1": "green",
       "2": "bright_green"
