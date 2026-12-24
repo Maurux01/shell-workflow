@@ -23,7 +23,7 @@ set -u
 # Tamaño S (render): pequeño para que no domine la terminal.
 # (solo escala/recorte de render; no modifica los assets)
 LOGO_W=30
-LOGO_H=12
+LOGO_H=14
 
 # ──1. Localizar base de utils ─────────────────────────────────
 # Orden: $FF_UTILS_DIR > ~/shell-workflow/utils > ~/.config/fastfetch/utils
@@ -130,40 +130,101 @@ _chafa_render() { # $1 = imagen -> imprime ruta del txt cacheado o falla
 _normalize_text() { # $1 = src  $2 = max_w  $3 = max_h -> imprime ruta del temporal normalizado
     local src="$1" max_w="${2:-$LOGO_W}" max_h="${3:-$LOGO_H}" tmp
     tmp="$(mktemp "${TMPDIR:-/tmp}/ff-random-txt.XXXXXX")"
-    if grep -q $'\x1b' -- "$src" 2>/dev/null; then
-        # ANSI (colorscripts): normalizar CRLF y limitar alto. No recortar ancho
-        # a mano (rompería escapes); fastfetch lo limita con logo.width/height.
-        tr -d '\r' < "$src" | head -n "$max_h" > "$tmp"
-    else
-        # ASCII plano (UTF-8): truncar por CARACTERES (no bytes) para no romper
-        # UTF-8 ni desbordar el panel, y rellenar a un lienzo fijo (S) para que
-        # el layout sea estable. Solo render: no toca el asset original.
-        if command -v python3 >/dev/null 2>&1; then
-            tr -d '\r' < "$src" | head -n "$max_h" | python3 -c 'import sys
-w = int(sys.argv[1])
-for line in sys.stdin:
-    line = line.rstrip("\n")
-    chars = list(line)
-    if len(chars) > w:
-        line = "".join(chars[:w])
-    else:
-        line = line + (" " * (w - len(chars)))
-    print(line)
-' "$max_w" > "$tmp"
-        else
-            # Fallback sin python: no truncar ancho (evita romper UTF-8).
-            head -n "$max_h" -- "$src" | tr -d '\r' > "$tmp"
-        fi
-    fi
-    # Asegurar lienzo fijo LOGO_H x LOGO_W (padding vertical) para tamaño estable.
     if command -v python3 >/dev/null 2>&1; then
-        python3 -c 'import sys
-path, h, w = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
-lines = [ (l[:w] + (" " * max(0, w - len(list(l))))) for l in lines[:h] ]
-lines = lines + ([" " * w] * max(0, h - len(lines)))
-open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
-' "$tmp" "$max_h" "$max_w"
+        # Solo render (no toca el asset):
+        # - ASCII plano: escala proporcional para que quepa entero en S, sin
+        #   recortar ni romper UTF-8, y centra en el lienzo.
+        # - Colorscripts ANSI (pokémon): NO escalar (rompería los half-blocks);
+        #   solo normalizar CRLF y centrar en el lienzo S. El pool CS ya filtró
+        #   los sprites que caben nativos.
+        python3 - "$src" "$max_w" "$max_h" > "$tmp" <<'PY'
+import sys, re, unicodedata
+
+SGR = re.compile(r'\x1b\[[0-9;]*m')
+
+def is_blank(ch):
+    return ch in (' ', '\u2800', '\u00a0', '\u200b', '\u200a', '\u2009') or unicodedata.category(ch) == 'Zs'
+
+def cell_width(ch):
+    if unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
+
+src, max_w, max_h = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+text = open(src, encoding='utf-8', errors='replace').read().replace('\r', '')
+has_ansi = bool(SGR.search(text))
+grid = []
+for line in text.split('\n'):
+    state = ''
+    row = []
+    pos = 0
+    for m in SGR.finditer(line):
+        for ch in line[pos:m.start()]:
+            row.extend([(ch, state)] * max(1, cell_width(ch)))
+        state = m.group(0)
+        pos = m.end()
+    for ch in line[pos:]:
+        row.extend([(ch, state)] * max(1, cell_width(ch)))
+    grid.append(row)
+
+# recortar bordes vacíos (espacios / braille vacío), conservando bloques coloreados
+while grid and all(is_blank(c) for c, _ in grid[0]):
+    grid.pop(0)
+while grid and all(is_blank(c) for c, _ in grid[-1]):
+    grid.pop()
+if grid:
+    W = max(len(r) for r in grid)
+    grid = [r + [(' ', '')] * (W - len(r)) for r in grid]
+    while W > 0 and all(is_blank(r[0][0]) for r in grid):
+        for r in grid:
+            r.pop(0)
+        W -= 1
+    while W > 0 and all(is_blank(r[-1][0]) for r in grid):
+        for r in grid:
+            r.pop()
+        W -= 1
+H = len(grid) if grid else 0
+if W == 0 or H == 0:
+    sys.stdout.write('\n' * max_h)
+    sys.exit(0)
+
+if has_ansi:
+    # Sin re-muestreo: se conservan los pares half-block y los colores intactos.
+    sampled = grid[:max_h]
+else:
+    f = min(1.0, max_w / W, max_h / H)
+    nw, nh = max(1, int(round(W * f))), max(1, int(round(H * f)))
+    sampled = []
+    for j in range(nh):
+        row = grid[min(H - 1, (j * H) // nh)]
+        sampled.append([row[min(W - 1, (i * W) // nw)] for i in range(nw)])
+
+nw = max(len(r) for r in sampled)
+ox, oy = (max_w - nw) // 2, (max_h - len(sampled)) // 2
+blank = [(' ', '')] * max_w
+canvas = [list(blank) for _ in range(max(0, oy))]
+for row in sampled:
+    canvas.append(list(blank[:ox]) + row + list(blank[:max_w - ox - len(row)]))
+canvas += [list(blank) for _ in range(max(0, max_h - len(canvas)))]
+
+out = []
+for row in canvas:
+    if not has_ansi:
+        out.append(''.join(c for c, _ in row).rstrip())
+        continue
+    parts, prev = [], ''
+    for ch, st in row:
+        if st != prev:
+            parts.append(st if st else '\x1b[0m')
+            prev = st
+        parts.append(ch)
+    if prev:
+        parts.append('\x1b[0m')
+    out.append(re.sub(r'(?: +\x1b\[0m| +)$', '', ''.join(parts)))
+sys.stdout.write('\n'.join(out) + '\n')
+PY
+    else
+        cp -- "$src" "$tmp"
     fi
     [[ -s "$tmp" ]] || cp -- "$src" "$tmp"
     printf '%s' "$tmp"
@@ -208,8 +269,8 @@ for cfg in "$HOME/.config/fastfetch/config.jsonc" "$_SCRIPT_DIR/fastfetch/config
 done
 
 # Sizing por tipo de logo (solo render). TODO en tamaño S.
-# (los colorscripts "large" son nativos ~44x23 pero se renderizan en S igual;
-# solo cambia el render, los assets no se tocan)
+# Los colorscripts "large" no entran al pool: sus bloques half-block se
+# deforman al reducirlos; se usan los "small" que caben nativos en S.
 LOGO_W_IMG="$LOGO_W"
 LOGO_H_IMG="$LOGO_H"
 LOGO_W_TXT="$LOGO_W"
@@ -270,11 +331,10 @@ TXTS=()
 # Sprites ANSI sin extensión: colorscripts/small|large regular|shiny/*, más
 # fallback genérico a 2-3 niveles por si la estructura cambia. Entran al
 # sorteo mezclados como una sola categoría CS.
+# Solo "small" (los "large" se deforman si se reducen a tamaño S).
 CS=(
     "$UTILS_BASE"/colorscripts/small/regular/*
     "$UTILS_BASE"/colorscripts/small/shiny/*
-    "$UTILS_BASE"/colorscripts/large/regular/*
-    "$UTILS_BASE"/colorscripts/large/shiny/*
     "$UTILS_BASE"/colorscripts/*/*/*
     "$UTILS_BASE"/colorscripts/*/*
 )
@@ -303,6 +363,27 @@ for arr in IMGS GIFS VIDS TXTS CS LEGACY; do
     # shellcheck disable=SC1087
     eval "TMP=(); unset _SEEN; declare -A _SEEN=(); for f in \"\${${arr}[@]}\"; do [[ -z \"\${_SEEN[\"\$f\"]:-}\" ]] && { TMP+=(\"\$f\"); _SEEN[\"\$f\"]=1; }; done; ${arr}=(\"\${TMP[@]}\")"
 done
+# CS: conservar SOLO sprites que caben nativos en el lienzo S (30x14), sin
+# escalar ni recortar -> pokémon nítidos y sin deformar. (Solo render; no toca assets.)
+if command -v python3 >/dev/null 2>&1 && (( ${#CS[@]} > 0 )); then
+    _FIT="$(printf '%s\n' "${CS[@]}" | python3 -c 'import sys,re
+w,h = int(sys.argv[1]), int(sys.argv[2])
+ansi = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+for line in sys.stdin:
+    p = line.rstrip("\n")
+    try:
+        lines = open(p, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        continue
+    cw = max((len(ansi.sub("", l)) for l in lines), default=0)
+    if cw <= w and len(lines) <= h:
+        print(p)
+' "$LOGO_W" "$LOGO_H")"
+    CS=()
+    while IFS= read -r _f; do [[ -n "$_f" ]] && CS+=("$_f"); done <<< "$_FIT"
+    unset _FIT _f
+fi
+
 # Categorías no vacías (balancea png/gif/txt/video/colorscripts en vez de
 # puro peso por cantidad: con sorteo global puro los 5000+ sprites saldrían el 84%).
 CATS=()
