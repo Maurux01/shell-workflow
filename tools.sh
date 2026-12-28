@@ -91,6 +91,8 @@ install_core_tools() {
         
     elif [ "$OS" = "arch" ]; then
         sudo pacman -S --noconfirm \
+            git \
+            curl \
             fzf \
             starship \
             yazi \
