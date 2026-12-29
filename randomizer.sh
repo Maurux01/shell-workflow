@@ -132,15 +132,15 @@ _normalize_text() { # $1 = src  $2 = max_w  $3 = max_h -> imprime ruta del tempo
     tmp="$(mktemp "${TMPDIR:-/tmp}/ff-random-txt.XXXXXX")"
     if command -v python3 >/dev/null 2>&1; then
         # Solo render (no toca el asset):
-        # - ASCII plano: escala proporcional para que quepa entero en S, sin
-        #   recortar ni romper UTF-8, y centra en el lienzo.
-        # - Colorscripts ANSI (pokémon): NO escalar (rompería los half-blocks);
-        #   solo normalizar CRLF y centrar en el lienzo S. El pool CS ya filtró
-        #   los sprites que caben nativos.
+        # - ASCII plano: escala proporcional al lienzo S sin recortar contenido
+        #   ni romper UTF-8, y centra en el lienzo.
+        # - Colorscripts ANSI (pokémon): NO escalar ni cortar. Se conserva el
+        #   color real (fg y bg por celda) y se re-emite con escapes completos
+        #   por celda (fg/bg explícitos) para no perder colores entre filas.
         python3 - "$src" "$max_w" "$max_h" > "$tmp" <<'PY'
 import sys, re, unicodedata
 
-SGR = re.compile(r'\x1b\[[0-9;]*m')
+SGR = re.compile(r'\x1b\[([0-9;]*)m')
 
 def is_blank(ch):
     return ch in (' ', '\u2800', '\u00a0', '\u200b', '\u200a', '\u2009') or unicodedata.category(ch) == 'Zs'
@@ -150,21 +150,66 @@ def cell_width(ch):
         return 0
     return 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
 
+def apply_sgr(params, fg, bg):
+    nums = params.split(';') if params else ['0']
+    i = 0
+    while i < len(nums):
+        p = nums[i] or '0'
+        n = int(p) if p.isdigit() else 0
+        if n == 0:
+            fg, bg = '', ''
+        elif n == 39:
+            fg = ''
+        elif n == 49:
+            bg = ''
+        elif 30 <= n <= 37 or 90 <= n <= 97:
+            fg = str(n)
+        elif 40 <= n <= 47 or 100 <= n <= 107:
+            bg = str(n)
+        elif n in (38, 48):
+            target = 'fg' if n == 38 else 'bg'
+            if i + 2 < len(nums) and nums[i+1] == '5':
+                val = f'{n};5;{nums[i+2]}'
+                i += 2
+            elif i + 4 < len(nums) and nums[i+1] == '2':
+                val = f'{n};2;{nums[i+2]};{nums[i+3]};{nums[i+4]}'
+                i += 4
+            else:
+                val = str(n)
+                i += 1
+            if target == 'fg':
+                fg = val
+            else:
+                bg = val
+        i += 1
+    return fg, bg
+
+def emit_state(cur, nxt):
+    # devuelve (secuencias, nuevo_cur) para pasar de cur=(fg,bg) a nxt=(fg,bg)
+    out = []
+    cf, cb = cur
+    nf, nb = nxt
+    if cf != nf:
+        out.append('\x1b[' + (nf if nf else '39') + 'm')
+    if cb != nb:
+        out.append('\x1b[' + (nb if nb else '49') + 'm')
+    return ''.join(out), nxt
+
 src, max_w, max_h = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 text = open(src, encoding='utf-8', errors='replace').read().replace('\r', '')
 has_ansi = bool(SGR.search(text))
+fg = bg = ''
 grid = []
 for line in text.split('\n'):
-    state = ''
     row = []
     pos = 0
     for m in SGR.finditer(line):
         for ch in line[pos:m.start()]:
-            row.extend([(ch, state)] * max(1, cell_width(ch)))
-        state = m.group(0)
+            row.extend([(ch, (fg, bg))] * max(1, cell_width(ch)))
+        fg, bg = apply_sgr(m.group(1), fg, bg)
         pos = m.end()
     for ch in line[pos:]:
-        row.extend([(ch, state)] * max(1, cell_width(ch)))
+        row.extend([(ch, (fg, bg))] * max(1, cell_width(ch)))
     grid.append(row)
 
 # recortar bordes vacíos (espacios / braille vacío), conservando bloques coloreados
@@ -174,7 +219,7 @@ while grid and all(is_blank(c) for c, _ in grid[-1]):
     grid.pop()
 if grid:
     W = max(len(r) for r in grid)
-    grid = [r + [(' ', '')] * (W - len(r)) for r in grid]
+    grid = [r + [(' ', ('', ''))] * (W - len(r)) for r in grid]
     while W > 0 and all(is_blank(r[0][0]) for r in grid):
         for r in grid:
             r.pop(0)
@@ -189,8 +234,10 @@ if W == 0 or H == 0:
     sys.exit(0)
 
 if has_ansi:
-    # Sin re-muestreo: se conservan los pares half-block y los colores intactos.
-    sampled = grid[:max_h]
+    # Sin re-muestreo ni corte: se conservan los pares half-block intactos.
+    sampled = grid
+    Wc = min(max_w, W)
+    Hc = min(max_h, H)
 else:
     f = min(1.0, max_w / W, max_h / H)
     nw, nh = max(1, int(round(W * f))), max(1, int(round(H * f)))
@@ -198,29 +245,42 @@ else:
     for j in range(nh):
         row = grid[min(H - 1, (j * H) // nh)]
         sampled.append([row[min(W - 1, (i * W) // nw)] for i in range(nw)])
+    Wc, Hc = nw, nh
 
-nw = max(len(r) for r in sampled)
-ox, oy = (max_w - nw) // 2, (max_h - len(sampled)) // 2
-blank = [(' ', '')] * max_w
-canvas = [list(blank) for _ in range(max(0, oy))]
-for row in sampled:
-    canvas.append(list(blank[:ox]) + row + list(blank[:max_w - ox - len(row)]))
-canvas += [list(blank) for _ in range(max(0, max_h - len(canvas)))]
+# centrar en el lienzo S con espacios sin color
+ox = max(0, (max_w - Wc) // 2)
+oy = max(0, (max_h - len(sampled)) // 2)
+canvas = [[(' ', ('', '')) for _ in range(max_w)] for _ in range(max_h)]
+for j, row in enumerate(sampled[:max_h]):
+    for i, cell in enumerate(row[:max_w]):
+        if 0 <= ox + i < max_w:
+            canvas[oy + j][ox + i] = cell
 
 out = []
 for row in canvas:
-    if not has_ansi:
-        out.append(''.join(c for c, _ in row).rstrip())
-        continue
-    parts, prev = [], ''
+    cur = ('', '')
+    parts = []
     for ch, st in row:
-        if st != prev:
-            parts.append(st if st else '\x1b[0m')
-            prev = st
-        parts.append(ch)
-    if prev:
+        esc, cur = emit_state(cur, st)
+        parts.append(esc + ch)
+    if cur != ('', ''):
         parts.append('\x1b[0m')
-    out.append(re.sub(r'(?: +\x1b\[0m| +)$', '', ''.join(parts)))
+    line = ''.join(parts)
+    # limpiar espacios finales sin color al final de la línea
+    if has_ansi:
+        # quitar trailing de espacios seguidos de reset si solo hay espacios
+        parts = []
+        cur = ('', '')
+        # encontrar índice del último char no-blanco para cortar antes de su trailing
+        last_nb = max((idx for idx, (ch, _) in enumerate(row) if not is_blank(ch)), default=-1)
+        cur = ('', '')
+        for ch, st in row[:last_nb + 1]:
+            esc, cur = emit_state(cur, st)
+            parts.append(esc + ch)
+        parts.append('\x1b[0m')
+        out.append(''.join(parts))
+    else:
+        out.append(line.rstrip())
 sys.stdout.write('\n'.join(out) + '\n')
 PY
     else
@@ -365,18 +425,40 @@ for arr in IMGS GIFS VIDS TXTS CS LEGACY; do
 done
 # CS: conservar SOLO sprites que caben nativos en el lienzo S (30x14), sin
 # escalar ni recortar -> pokémon nítidos y sin deformar. (Solo render; no toca assets.)
+# El filtro mide el bbox REAL (recorta bordes en blanco, igual que el normalizador)
+# para no descartar sprites que caben tras el trim ni aceptar los que desbordan.
 if command -v python3 >/dev/null 2>&1 && (( ${#CS[@]} > 0 )); then
-    _FIT="$(printf '%s\n' "${CS[@]}" | python3 -c 'import sys,re
-w,h = int(sys.argv[1]), int(sys.argv[2])
+    _FIT="$(printf '%s\n' "${CS[@]}" | python3 -c 'import sys, re, unicodedata
+w, h = int(sys.argv[1]), int(sys.argv[2])
 ansi = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+def is_blank(ch):
+    return ch in (" ", "\u2800", "\u00a0") or unicodedata.category(ch) == "Zs"
 for line in sys.stdin:
     p = line.rstrip("\n")
     try:
-        lines = open(p, encoding="utf-8", errors="replace").read().splitlines()
+        raw = open(p, encoding="utf-8", errors="replace").read().replace("\r", "")
     except OSError:
         continue
-    cw = max((len(ansi.sub("", l)) for l in lines), default=0)
-    if cw <= w and len(lines) <= h:
+    rows = [ansi.sub("", l) for l in raw.split("\n")]
+    while rows and rows[-1].strip(" \u2800\u00a0") == "":
+        rows.pop()
+    while rows and rows[0].strip(" \u2800\u00a0") == "":
+        rows.pop(0)
+    if not rows:
+        continue
+    # bbox por columnas (recorte de bordes en blanco izquierda/derecha)
+    max_w_row = max(len(r) for r in rows)
+    rows = [r.ljust(max_w_row) for r in rows]
+    left = max_w_row
+    right = -1
+    for r in rows:
+        for i, ch in enumerate(r):
+            if not is_blank(ch):
+                if i < left: left = i
+                if i > right: right = i
+    bbox_w = (right - left + 1) if right >= left else 0
+    bbox_h = len(rows)
+    if bbox_w <= w and bbox_h <= h:
         print(p)
 ' "$LOGO_W" "$LOGO_H")"
     CS=()
