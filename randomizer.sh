@@ -503,8 +503,10 @@ if (( ${#POOL[@]} == 0 )); then
     else command fastfetch "$@"; exit $?; fi
 fi
 
-# ──4. Pick aleatorio (categoría primero → rotación justa) ──────
-_pick_from() { # $1 = nombre de array
+# ──4. Pick sin repetir (bolsa/shuffle-bag persistente) ────────
+# Cada asset sale al menos 1 vez antes de repetirse. Nunca repite el inmediato
+# anterior (ni al cruzar el borde de ciclo). Estado en ~/.cache/ff-random/.
+_pick_from() { # $1 = nombre de array (fallback legacy)
     local arr_name="$1" len idx
     eval "len=\${#${arr_name}[@]}"
     (( len == 0 )) && return 1
@@ -515,31 +517,97 @@ _pick_from() { # $1 = nombre de array
         eval "printf '%s' \"\${${arr_name}[${idx}]}\""
     fi
 }
+
+_pick_bag() { # lee candidatos por stdin (1 por línea), scope=$1
+    local scope="$1" cache_dir bag lastf tmp tmpcands
+    cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/ff-random"
+    mkdir -p "$cache_dir" 2>/dev/null || cache_dir="${TMPDIR:-/tmp}"
+    bag="$cache_dir/bag-${scope}.list"
+    lastf="$cache_dir/last-${scope}.txt"
+    tmp="$cache_dir/.bag-${scope}.tmp.$$"
+    tmpcands="$cache_dir/.cands-${scope}.tmp.$$"
+    cat > "$tmpcands"
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$bag" "$lastf" "$tmp" "$tmpcands" <<'PY'
+import sys, os, random
+bagf, lastf, tmpf, candsf = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+cands = [l.rstrip('\n') for l in open(candsf, encoding='utf-8', errors='replace') if l.rstrip('\n')]
+seen = set(cands)
+if not cands:
+    sys.exit(1)
+bag = []
+if os.path.exists(bagf):
+    with open(bagf, encoding='utf-8', errors='replace') as f:
+        bag = [l.rstrip('\n') for l in f if l.rstrip('\n') in seen]
+last = ''
+if os.path.exists(lastf):
+    try:
+        last = open(lastf, encoding='utf-8', errors='replace').read().strip()
+    except OSError:
+        last = ''
+# rellenar bolsa cuando se vacía (nuevo ciclo)
+if not bag:
+    bag = list(cands)
+    random.shuffle(bag)
+    if len(bag) > 1 and bag[0] == last:
+        j = random.randrange(1, len(bag))
+        bag[0], bag[j] = bag[j], bag[0]
+# no repetir el inmediato anterior
+if len(bag) > 1 and bag[0] == last:
+    bag[0], bag[1] = bag[1], bag[0]
+pick = bag.pop(0)
+try:
+    with open(tmpf, 'w', encoding='utf-8') as f:
+        for x in bag:
+            f.write(x + '\n')
+    os.replace(tmpf, bagf)
+    with open(lastf, 'w', encoding='utf-8') as f:
+        f.write(pick + '\n')
+except OSError:
+    pass
+print(pick)
+PY
+        rm -f "$tmpcands"
+        return $?
+    fi
+
+    # Fallback sin python3: evitar solo el inmediato anterior
+    local last="" pick=""
+    [[ -f "$lastf" ]] && last="$(<"$lastf")"
+    if command -v shuf >/dev/null 2>&1; then
+        pick="$(grep -vxF -- "$last" 2>/dev/null | shuf -n 1)"
+        [[ -z "$pick" ]] && pick="$(shuf -n 1)"
+    else
+        pick="$(cat)"
+        pick="$(printf '%s\n' "$pick" | tail -n 1)"
+    fi
+    printf '%s\n' "$pick" > "$lastf" 2>/dev/null || true
+    printf '%s' "$pick"
+    rm -f "$tmpcands"
+}
+
 PICK=""
+CHOSEN_CAT=""
 # FF_CATEGORY fuerza una categoría (para verificar que cada tipo se ve bien):
 #   FF_CATEGORY=IMGS fastfetch | FF_CATEGORY=GIFS fastfetch | TXTS | CS | VIDS
 if [[ -n "${FF_CATEGORY:-}" ]]; then
     case "${FF_CATEGORY^^}" in
-        IMGS|GIFS|VIDS|TXTS|CS|LEGACY) PICK="$(_pick_from "${FF_CATEGORY^^}" || true)" ;;
+        IMGS|GIFS|VIDS|TXTS|CS|LEGACY)
+            _SCOPE="cat-${FF_CATEGORY^^}"
+            _CAND=()
+            eval "_CAND=(\"\${${FF_CATEGORY^^}[@]}\")"
+            if (( ${#_CAND[@]} > 0 )); then
+                PICK="$(printf '%s\n' "${_CAND[@]}" | _pick_bag "$_SCOPE")"
+            fi
+            unset _SCOPE _CAND
+            ;;
         *) echo "[ff-random] FF_CATEGORY inválida: $FF_CATEGORY (IMGS|GIFS|VIDS|TXTS|CS)" >&2 ;;
     esac
 fi
 if [[ -z "$PICK" ]]; then
-    if (( ${#CATS[@]} > 1 )); then
-        if command -v shuf >/dev/null 2>&1; then
-            CHOSEN_CAT="$(printf '%s\n' "${CATS[@]}" | shuf -n 1)"
-        else
-            CHOSEN_CAT="${CATS[$(( RANDOM % ${#CATS[@]} ))]}"
-        fi
-        PICK="$(_pick_from "$CHOSEN_CAT")"
-    fi
-fi
-# Fallback: sorteo global puro
-if [[ -z "$PICK" ]]; then
-    if command -v shuf >/dev/null 2>&1; then
-        PICK="$(printf '%s\n' "${POOL[@]}" | shuf -n 1)"
-    else
-        PICK="${POOL[$(( RANDOM % ${#POOL[@]} ))]}"
+    if (( ${#POOL[@]} > 0 )); then
+        PICK="$(printf '%s\n' "${POOL[@]}" | _pick_bag "all")"
     fi
 fi
 
