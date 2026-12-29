@@ -388,16 +388,6 @@ for _d in ASCII ascii; do
 done
 TXTS=()
 [[ -n "$_TXTS_DIR" ]] && TXTS=("$_TXTS_DIR"/*.txt)
-# Sprites ANSI sin extensión: colorscripts/small|large regular|shiny/*, más
-# fallback genérico a 2-3 niveles por si la estructura cambia. Entran al
-# sorteo mezclados como una sola categoría CS.
-# Solo "small" (los "large" se deforman si se reducen a tamaño S).
-CS=(
-    "$UTILS_BASE"/colorscripts/small/regular/*
-    "$UTILS_BASE"/colorscripts/small/shiny/*
-    "$UTILS_BASE"/colorscripts/*/*/*
-    "$UTILS_BASE"/colorscripts/*/*
-)
 # Compat: estructura vieja ~/.config/fastfetch/logos/[0-9]*.png
 LEGACY=("$UTILS_BASE"/[0-9]*.png "$UTILS_BASE"/*.png "$UTILS_BASE"/*.gif)
 shopt -u nocaseglob
@@ -413,28 +403,46 @@ if (( ! FF_KITTY_IMG )) && (( ! HAS_CHAFA )); then
     fi
 fi
 # Filtrar enlaces rotos / vacíos / directorios por categoría
-for arr in IMGS GIFS VIDS TXTS CS LEGACY; do
+for arr in IMGS GIFS VIDS TXTS LEGACY; do
     # shellcheck disable=SC1087
     eval "TMP=(); for f in \"\${${arr}[@]}\"; do [[ -f \"\$f\" && -s \"\$f\" ]] && TMP+=(\"\$f\"); done; ${arr}=(\"\${TMP[@]}\")"
 done
-# Dedup: nocaseglob duplica ASCII/*.txt + ascii/*.txt (mismos archivos 2x) y los
-# globs CS explícitos (small|large regular|shiny) se solapan con los genéricos.
-for arr in IMGS GIFS VIDS TXTS CS LEGACY; do
+# Dedup (nocaseglob puede duplicar ASCII/*.txt + ascii/*.txt).
+for arr in IMGS GIFS VIDS TXTS LEGACY; do
     # shellcheck disable=SC1087
     eval "TMP=(); unset _SEEN; declare -A _SEEN=(); for f in \"\${${arr}[@]}\"; do [[ -z \"\${_SEEN[\"\$f\"]:-}\" ]] && { TMP+=(\"\$f\"); _SEEN[\"\$f\"]=1; }; done; ${arr}=(\"\${TMP[@]}\")"
 done
-# CS: conservar SOLO sprites que caben nativos en el lienzo S (30x14), sin
-# escalar ni recortar -> pokémon nítidos y sin deformar. (Solo render; no toca assets.)
-# El filtro mide el bbox REAL (recorta bordes en blanco, igual que el normalizador)
-# para no descartar sprites que caben tras el trim ni aceptar los que desbordan.
-if command -v python3 >/dev/null 2>&1 && (( ${#CS[@]} > 0 )); then
-    _FIT="$(printf '%s\n' "${CS[@]}" | python3 -c 'import sys, re, unicodedata
+# CS (pokémon/colorscripts): SOLO sprites que caben nativos en S (30x14), sin
+# escalar ni recortar (no se deforman). Cacheado por (W,H + mtimes) para no
+# re-escanear miles de sprites en cada invocación.
+CS=()
+if command -v python3 >/dev/null 2>&1; then
+    _CS_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ff-random"
+    mkdir -p "$_CS_CACHE_DIR" 2>/dev/null || _CS_CACHE_DIR="${TMPDIR:-/tmp}"
+    _CS_FIT_CACHE="$_CS_CACHE_DIR/cs-fit-${LOGO_W}x${LOGO_H}.list"
+    _rebuild_cs=1
+    if [[ -s "$_CS_FIT_CACHE" ]]; then
+        _rebuild_cs=0
+        for _d in "$UTILS_BASE"/colorscripts/small/regular "$UTILS_BASE"/colorscripts/small/shiny "$UTILS_BASE"/colorscripts/small; do
+            [[ -d "$_d" && "$_d" -nt "$_CS_FIT_CACHE" ]] && { _rebuild_cs=1; break; }
+        done
+    fi
+    if (( _rebuild_cs )); then
+        shopt -s nullglob
+        _CS_CANDIDATES=(
+            "$UTILS_BASE"/colorscripts/small/regular/*
+            "$UTILS_BASE"/colorscripts/small/shiny/*
+        )
+        shopt -u nullglob
+        _FIT="$(printf '%s\n' "${_CS_CANDIDATES[@]}" | python3 -c 'import sys, re, unicodedata
 w, h = int(sys.argv[1]), int(sys.argv[2])
 ansi = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 def is_blank(ch):
     return ch in (" ", "\u2800", "\u00a0") or unicodedata.category(ch) == "Zs"
 for line in sys.stdin:
     p = line.rstrip("\n")
+    if not p:
+        continue
     try:
         raw = open(p, encoding="utf-8", errors="replace").read().replace("\r", "")
     except OSError:
@@ -446,7 +454,6 @@ for line in sys.stdin:
         rows.pop(0)
     if not rows:
         continue
-    # bbox por columnas (recorte de bordes en blanco izquierda/derecha)
     max_w_row = max(len(r) for r in rows)
     rows = [r.ljust(max_w_row) for r in rows]
     left = max_w_row
@@ -461,9 +468,13 @@ for line in sys.stdin:
     if bbox_w <= w and bbox_h <= h:
         print(p)
 ' "$LOGO_W" "$LOGO_H")"
-    CS=()
+        printf '%s\n' "$_FIT" > "$_CS_FIT_CACHE" 2>/dev/null || true
+        unset _CS_CANDIDATES
+    else
+        _FIT="$(<"$_CS_FIT_CACHE")"
+    fi
     while IFS= read -r _f; do [[ -n "$_f" ]] && CS+=("$_f"); done <<< "$_FIT"
-    unset _FIT _f
+    unset _FIT _CS_CACHE_DIR _CS_FIT_CACHE _rebuild_cs _d
 fi
 
 # Categorías no vacías (balancea png/gif/txt/video/colorscripts en vez de
