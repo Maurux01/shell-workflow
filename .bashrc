@@ -92,7 +92,39 @@ fi
 # ==========================================
 
 # System aliases
-alias update='sudo apt update && sudo apt upgrade -y'
+update() {
+  local id="" like=""
+  if [ -r /etc/os-release ]; then
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    id="${ID:-}"
+    like="${ID_LIKE:-}"
+  fi
+  case " ${id} ${like} " in
+    *" arch "*|*" manjaro "*|*" endeavouros "*|*" artix "*)
+      sudo pacman -Syu --noconfirm
+      ;;
+    *" debian "*|*" ubuntu "*|*" linuxmint "*|*" pop "*|*" kali "*)
+      sudo apt update && sudo apt upgrade -y
+      ;;
+    *" fedora "*|*" rhel "*|*" centos "*|*" rocky "*|*" almalinux "*)
+      sudo dnf upgrade -y
+      ;;
+    *" opensuse "*|*" suse "*|*" sles "*)
+      sudo zypper refresh && sudo zypper update -y
+      ;;
+    *" alpine "*)
+      sudo apk update && sudo apk upgrade
+      ;;
+    *" void "*)
+      sudo xbps-install -Su
+      ;;
+    *)
+      echo "update: distro no reconocida (ID='${id}' ID_LIKE='${like}'). Actualiza manualmente." >&2
+      return 1
+      ;;
+  esac
+}
 alias clean='sudo apt autoremove --purge -y'
 alias restart-net='sudo systemctl restart NetworkManager'
 alias install='sudo apt install'
