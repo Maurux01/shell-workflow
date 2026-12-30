@@ -76,7 +76,7 @@ Con `--yes`, todas esas respuestas se asumen `s`.
 | `starship/` | `~/.config/starship.toml`. |
 | `kitty/` | `~/.config/kitty/kitty.conf`. |
 | `cava/` | `~/.config/cava/config`. |
-| `fastfetch/` | `~/.config/fastfetch/config.jsonc` (genera la default con `fastfetch --gen-config` y luego copia la del repo). |
+| `fastfetch/` | `~/.config/fastfetch/config.jsonc` (config del repo, tamaño S 30x14 para el logo). |
 | `utils/` | `~/.config/fastfetch/utils/` + un árbol de symlinks en `~/.config/fastfetch/logos/utils/` para mezclar PNG/GIF/ASCII sin duplicar archivos. |
 | `randomizer.sh` | `~/.local/bin/ff-random`. |
 | `.bashrc` | Reemplaza `~/.bashrc`; el anterior se guarda en `~/.bashrc.bak`. |
@@ -111,6 +111,35 @@ fastfetch                     # cada llamada rota logo PNG/GIF/ASCII
 ```
 
 Dentro de tmux, pulsa `Ctrl+b` y luego `I` para instalar los plugins de TPM.
+
+## Fastfetch / randomizer
+
+`ff-random` (`randomizer.sh`) elige un logo al azar en cada llamada de `fastfetch`/`ff`
+y lo renderiza según la capacidad del terminal:
+
+- **kitty** (con soporte gráfico): protocolo kitty para imágenes/gifs.
+- **chafa**: pre-render a ANSI a color (funciona en cualquier terminal).
+- **fallback**: ASCII/`file` (nunca basura binaria).
+
+Categorías del pool: `IMGS` (png/jpg/webp), `GIFS`, `TXTS` (ASCII), `CS` (colorscripts/pokémon), `VIDS` (thumbnail con `ffmpeg`).
+
+Comportamiento clave:
+
+- **Tamaño S (30x14)**: todos los logos se renderizan en un lienzo pequeño para no romper el layout. No se modifican los assets.
+- **Pokémon/colorscripts**: se muestran solo sprites `small` que caben nativos en 30x14 (sin reescalar, para no deformar); el filtro se cachea en `~/.cache/ff-random/`.
+- **Sin repeticiones**: bolsa aleatoria persistente (`~/.cache/ff-random/bag-*.list`). Cada asset sale al menos una vez antes de repetirse y no se repite en la llamada siguiente (ni al cambiar de ciclo). Bolsa separada por `FF_CATEGORY`.
+- Los ASCII se escalan/centran por render (sin recortar contenido) para que quepan en S.
+
+Variables útiles:
+
+```sh
+FF_CATEGORY=IMGS fastfetch     # fuerza categoría: IMGS|GIFS|TXTS|CS|VIDS
+FF_FORCE_KITTY=1 fastfetch     # forzar modo kitty
+FF_FORCE_CHAFA=1 fastfetch     # forzar chafa
+FF_FORCE_ASCII=1 fastfetch     # solo ASCII
+FF_UTILS_DIR=~/ruta/utils ff-random --pool-stats   # ver pool
+ff-random --debug              # ver pick/tipo sin ejecutar fastfetch
+```
 
 ## Desinstalación
 
