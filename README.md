@@ -138,6 +138,14 @@ rm -rf ~/.local/share/shell-workflow
 Revisa también los backups con timestamp que pueda haber creado `i3dots` en
 `~/.local/share/i3dots-state/backups/` si instalaste ambos proyectos.
 
+## Atajos y comandos incluidos
+
+- `update`: detecta la distro (`/etc/os-release`) y actualiza el sistema (Arch, Debian/Ubuntu, Fedora, openSUSE, Alpine, Void).
+- `ff` / `fastfetch`: usa el wrapper/randomizer configurado por el proyecto.
+- Kitty: tema Catppuccin Mocha con ligera transparencia; splits con `Alt+H` (vertical), `Alt+V` (horizontal) y `Alt+Q` (cerrar split).
+- tmux: prefijo `Ctrl+a`, splits `|` / `-`, navegación estilo Vim (`h/j/k/l`) y recarga con `prefix + r`.
+- Starship, tmux, cava y fastfetch: configurados con tema Catppuccin Mocha.
+
 ## Notas
 
 - Probado en Arch y Debian 12/13. Requiere `bash`; `git` solo para `tools.sh`.
