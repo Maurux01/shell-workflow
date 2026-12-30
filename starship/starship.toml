@@ -17,6 +17,7 @@ $java\
 $kotlin\
 $haskell\
 $python\
+$lua\
 [](fg:#F9E2AF bg:#FAB387)\
 $docker_context\
 $conda\
@@ -69,6 +70,7 @@ format = '[ $symbol ($version) ]($style)'
 symbol = ""
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [php]
 symbol = ""
@@ -94,6 +96,13 @@ format = '[ $symbol ($version) ]($style)'
 symbol = ""
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
+
+[lua]
+symbol = ""
+style = "bg:#F9E2AF fg:#1E1E2E"
+format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [docker_context]
 symbol = ""
