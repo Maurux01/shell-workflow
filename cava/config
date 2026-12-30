@@ -13,7 +13,7 @@ method = pulse
 source = auto
 
 [output]
-method = ncurses
+method = noncurses
 channels = stereo
 mono_option = average
 
