@@ -32,8 +32,8 @@
     "width": 30,
     "height": 14,
     "color": {
-      "1": "#89B4FA",
-      "2": "#CBA6F7"
+      "1": "38;2;137;180;250",
+      "2": "38;2;203;166;247"
     },
     "padding": {
       "top": 0,
@@ -43,9 +43,9 @@
   "display": {
     "separator": " │ ",
     "color": {
-      "keys": "#89B4FA",
-      "title": "#CBA6F7",
-      "separator": "#89B4FA"
+      "keys": "38;2;137;180;250",
+      "title": "38;2;203;166;247",
+      "separator": "38;2;137;180;250"
     },
     "key": {
       "width": 10
@@ -55,7 +55,7 @@
     {
       "type": "title",
       "color": {
-        "title": "#CBA6F7"
+        "title": "38;2;203;166;247"
       }
     },
     {
@@ -75,17 +75,17 @@
     {
       "type": "custom",
       "format": "┌────────────────────────────────┐",
-      "outputColor": "#89B4FA"
+      "outputColor": "38;2;137;180;250"
     },
     {
       "type": "custom",
       "format": "│  Hardware                      │",
-      "outputColor": "#CBA6F7"
+      "outputColor": "38;2;203;166;247"
     },
     {
       "type": "custom",
       "format": "├────────────────────────────────┤",
-      "outputColor": "#89B4FA"
+      "outputColor": "38;2;137;180;250"
     },
     {
       "type": "chassis",
@@ -119,17 +119,17 @@
     {
       "type": "custom",
       "format": "├────────────────────────────────┤",
-      "outputColor": "#89B4FA"
+      "outputColor": "38;2;137;180;250"
     },
     {
       "type": "custom",
       "format": "│  Desktop                       │",
-      "outputColor": "#CBA6F7"
+      "outputColor": "38;2;203;166;247"
     },
     {
       "type": "custom",
       "format": "├────────────────────────────────┤",
-      "outputColor": "#89B4FA"
+      "outputColor": "38;2;137;180;250"
     },
     {
       "type": "de",
@@ -151,7 +151,7 @@
     {
       "type": "custom",
       "format": "└────────────────────────────────┘",
-      "outputColor": "#89B4FA"
+      "outputColor": "38;2;137;180;250"
     },
     {
       "type": "colors",
