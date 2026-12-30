@@ -12,6 +12,7 @@ $c\
 $rust\
 $golang\
 $nodejs\
+$bun\
 $php\
 $java\
 $kotlin\
@@ -71,6 +72,12 @@ detect_extensions = []
 
 [nodejs]
 symbol = " "
+style = "bg:#F9E2AF fg:#1E1E2E"
+format = '[ $symbol ]($style)'
+detect_extensions = []
+
+[bun]
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ]($style)'
 detect_extensions = []
