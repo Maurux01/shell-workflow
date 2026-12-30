@@ -85,6 +85,8 @@ install_core_tools() {
             bash-completion \
             chafa \
             ffmpeg \
+            bat \
+            cava \
         || log_warn "Algún paquete core falló (ver arriba). Sigo con el resto."
         
         log_warn "spotify-player, rmpc y termusic no están en repos Debian, se omiten (sin compilar)."
@@ -110,6 +112,8 @@ install_core_tools() {
             bash-completion \
             chafa \
             ffmpeg \
+            bat \
+            cava \
         || log_warn "Algún paquete core falló, sigo igual."
     fi
 }
