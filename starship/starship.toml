@@ -52,63 +52,63 @@ style = "bg:#94E2D5 fg:#1E1E2E"
 format = '[$all_status$ahead_behind ]($style)'
 
 [c]
-symbol = " "
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [rust]
-symbol = ""
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [golang]
-symbol = ""
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [nodejs]
-symbol = ""
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [php]
-symbol = ""
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [java]
-symbol = " "
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [kotlin]
-symbol = ""
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [haskell]
-symbol = ""
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [python]
-symbol = ""
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [lua]
-symbol = ""
+symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
-format = '[ $symbol ($version) ]($style)'
+format = '[ $symbol ]($style)'
 detect_extensions = []
 
 [docker_context]
