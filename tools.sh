@@ -87,6 +87,7 @@ install_core_tools() {
             ffmpeg \
             bat \
             cava \
+            ranger \
         || log_warn "Algún paquete core falló (ver arriba). Sigo con el resto."
         
         log_warn "spotify-player, rmpc y termusic no están en repos Debian, se omiten (sin compilar)."
@@ -114,6 +115,7 @@ install_core_tools() {
             ffmpeg \
             bat \
             cava \
+            ranger \
         || log_warn "Algún paquete core falló, sigo igual."
     fi
 }
@@ -299,6 +301,29 @@ install_kitty() {
     fi
 }
 
+# Terminal Browser (ya puede estar instalado; se verifica)
+install_terminal_browser() {
+    if command -v terminal-browser >/dev/null 2>&1; then
+        log_info "terminal-browser already installed"
+        return 0
+    fi
+    log_warn "terminal-browser no encontrado. Instálalo manualmente (repo oficial de Zenbu Labs / terminal-browser)."
+}
+
+# Ranger config (Catppuccin Mocha)
+install_ranger_theme() {
+    local src_dir
+    src_dir="$(dirname "${BASH_SOURCE[0]}")/ranger"
+    if [ ! -d "$src_dir" ]; then
+        log_warn "No se encontró config de ranger en el repo; se omite tema."
+        return 0
+    fi
+    mkdir -p "$HOME/.config/ranger/colorschemes"
+    cp "$src_dir/rc.conf" "$HOME/.config/ranger/rc.conf"
+    cp "$src_dir/colorschemes/catppuccin_mocha.py" "$HOME/.config/ranger/colorschemes/catppuccin_mocha.py"
+    log_success "Ranger configurado con tema Catppuccin Mocha"
+}
+
 # Install cava (visualizador de audio para la terminal)
 install_cava() {
     if command -v cava &> /dev/null; then
@@ -403,6 +428,8 @@ main() {
     install_nerdfonts
     install_kitty
     install_cava
+    install_terminal_browser
+    install_ranger_theme
     install_chafa
     set_default_terminal
     setup_autocomplete
