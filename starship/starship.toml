@@ -55,16 +55,19 @@ format = '[$all_status$ahead_behind ]($style)'
 symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [rust]
 symbol = ""
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [golang]
 symbol = ""
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [nodejs]
 symbol = ""
@@ -76,21 +79,25 @@ detect_extensions = []
 symbol = ""
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [java]
 symbol = " "
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [kotlin]
 symbol = ""
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [haskell]
 symbol = ""
 style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
+detect_extensions = []
 
 [python]
 symbol = ""
