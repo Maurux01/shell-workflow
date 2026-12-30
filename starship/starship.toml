@@ -1,13 +1,13 @@
 format = """
-[](#00ff41)\
+[](#CBA6F7)\
 $os\
 $username\
-[](bg:#39ff14 fg:#00ff41)\
+[](bg:#89B4FA fg:#CBA6F7)\
 $directory\
-[](fg:#39ff14 bg:#00cc00)\
+[](fg:#89B4FA bg:#94E2D5)\
 $git_branch\
 $git_status\
-[](fg:#00cc00 bg:#008f11)\
+[](fg:#94E2D5 bg:#F9E2AF)\
 $c\
 $rust\
 $golang\
@@ -17,99 +17,99 @@ $java\
 $kotlin\
 $haskell\
 $python\
-[](fg:#008f11 bg:#003b00)\
+[](fg:#F9E2AF bg:#FAB387)\
 $docker_context\
 $conda\
-[](fg:#003b00 bg:#001a00)\
+[](fg:#FAB387 bg:#B4BEFE)\
 $time\
-[ ](fg:#001a00)\
+[ ](fg:#B4BEFE)\
 $line_break$character"""
 
 [os]
 disabled = false
-style = "bg:#00ff41 fg:#000000"
+style = "bg:#CBA6F7 fg:#1E1E2E"
 
 [username]
 show_always = true
-style_user = "bg:#00ff41 fg:#000000"
-style_root = "bg:#00ff41 fg:#ff0000"
+style_user = "bg:#CBA6F7 fg:#1E1E2E"
+style_root = "bg:#CBA6F7 fg:#F38BA8"
 format = '[$user ]($style)'
 
 [directory]
-style = "bg:#39ff14 fg:#000000"
+style = "bg:#89B4FA fg:#1E1E2E"
 format = "[ $path ]($style)"
 truncation_length = 3
 truncation_symbol = "…/"
 
 [git_branch]
 symbol = " "
-style = "bg:#00cc00 fg:#000000"
+style = "bg:#94E2D5 fg:#1E1E2E"
 format = '[ $symbol $branch ]($style)'
 
 [git_status]
-style = "bg:#00cc00 fg:#000000"
+style = "bg:#94E2D5 fg:#1E1E2E"
 format = '[$all_status$ahead_behind ]($style)'
 
 [c]
 symbol = " "
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [rust]
 symbol = ""
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [golang]
 symbol = ""
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [nodejs]
 symbol = ""
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [php]
 symbol = ""
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [java]
 symbol = " "
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [kotlin]
 symbol = ""
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [haskell]
 symbol = ""
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [python]
 symbol = ""
-style = "bg:#008f11 fg:#00ff00"
+style = "bg:#F9E2AF fg:#1E1E2E"
 format = '[ $symbol ($version) ]($style)'
 
 [docker_context]
 symbol = ""
-style = "bg:#003b00 fg:#00ff41"
+style = "bg:#FAB387 fg:#1E1E2E"
 format = '[ $symbol $context ]($style)'
 
 [conda]
-style = "bg:#003b00 fg:#00ff41"
+style = "bg:#FAB387 fg:#1E1E2E"
 format = '[ $symbol $environment ]($style)'
 
 [time]
 disabled = false
 time_format = "%R"
-style = "bg:#001a00 fg:#00ff41"
+style = "bg:#B4BEFE fg:#1E1E2E"
 format = '[  $time ]($style)'
 
 [character]
-success_symbol = "[❯](bold #00ff00)"
-error_symbol = "[❯](bold #ff0000)"
+success_symbol = "[❯](bold #A6E3A1)"
+error_symbol = "[❯](bold #F38BA8)"
