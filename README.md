@@ -84,7 +84,9 @@ Con `--yes`, todas esas respuestas se asumen `s`.
 `tools.sh` (opcional) instala desde los repositorios oficiales: fzf, starship,
 tmux, fastfetch, yazi (Arch) / lf (Debian), pipes.sh, cmatrix, cbonsai,
 figlet, lolcat, chafa, TPM (`~/.tmux/plugins/tpm`), fuentes y completion de
-bash. En Debian no instala la fuente Nerd por no estar en `apt`.
+bash. También instala (instaladores oficiales/binarios): terminal-browser,
+SDKMAN!, spotify-tui (release GitHub) y ytm-player (vía pipx). En Debian no
+instala la fuente Nerd por no estar en `apt`.
 
 ## Ejemplos
 

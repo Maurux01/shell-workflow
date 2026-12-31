@@ -301,13 +301,87 @@ install_kitty() {
     fi
 }
 
-# Terminal Browser (ya puede estar instalado; se verifica)
+# Terminal Browser (instalador oficial; excepción a política "solo repos")
 install_terminal_browser() {
     if command -v terminal-browser >/dev/null 2>&1; then
         log_info "terminal-browser already installed"
         return 0
     fi
-    log_warn "terminal-browser no encontrado. Instálalo manualmente (repo oficial de Zenbu Labs / terminal-browser)."
+    log_info "Installing terminal-browser (official installer)..."
+    if curl -fsSL https://terminal-browser.sh/install | bash; then
+        log_success "terminal-browser installed"
+    else
+        log_warn "terminal-browser falló, se omite. Instala manualmente: curl -fsSL https://terminal-browser.sh/install | bash"
+    fi
+}
+
+# SDKMAN (instalador oficial; excepción a política "solo repos")
+install_sdkman() {
+    if [ -d "$HOME/.sdkman" ] && [ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]; then
+        log_info "SDKMAN already installed"
+        return 0
+    fi
+    log_info "Installing SDKMAN (official installer)..."
+    if [ "$OS" = "debian" ]; then
+        sudo apt install -y curl zip unzip || log_warn "dependencias de SDKMAN (zip/unzip) fallaron, intento igual."
+    elif [ "$OS" = "arch" ]; then
+        sudo pacman -S --noconfirm curl zip unzip || log_warn "dependencias de SDKMAN (zip/unzip) fallaron, intento igual."
+    fi
+    if curl -s "https://get.sdkman.io" | bash; then
+        log_success "SDKMAN installed (abre nueva terminal o: source \"$HOME/.sdkman/bin/sdkman-init.sh\")"
+    else
+        log_warn "SDKMAN falló, se omite."
+    fi
+}
+
+# spotify-tui (binario release GitHub; upstream archivado; excepción a "solo repos")
+install_spotify_tui() {
+    if command -v spt >/dev/null 2>&1; then
+        log_info "spotify-tui (spt) already installed"
+        return 0
+    fi
+    log_info "Installing spotify-tui (GitHub release binary)..."
+    local arch asset url tmp
+    arch="$(uname -m)"
+    case "$arch" in
+        x86_64|amd64) asset="spotify-tui-linux.tar.gz" ;;
+        *) log_warn "spotify-tui: arquitectura $arch no soportada por este instalador, se omite."; return 0 ;;
+    esac
+    url="https://github.com/Rigellute/spotify-tui/releases/latest/download/${asset}"
+    tmp="$(mktemp -d)"
+    if curl -fsSL "$url" -o "$tmp/spt.tar.gz" && tar -xzf "$tmp/spt.tar.gz" -C "$tmp"; then
+        mkdir -p "$HOME/.local/bin"
+        if install -m 0755 "$tmp/spt" "$HOME/.local/bin/spt"; then
+            log_success "spotify-tui installed to ~/.local/bin/spt"
+        else
+            log_warn "No se pudo instalar spt en ~/.local/bin"
+        fi
+    else
+        log_warn "spotify-tui falló (descarga/extracción), se omite."
+    fi
+    rm -rf "$tmp"
+}
+
+# ytm-player (YouTube Music TUI; se instala con pipx desde PyPI)
+install_ytm_player() {
+    if command -v ytm >/dev/null 2>&1; then
+        log_info "ytm-player already installed"
+        return 0
+    fi
+    log_info "Installing ytm-player (pipx)..."
+    if ! command -v pipx >/dev/null 2>&1; then
+        if [ "$OS" = "debian" ]; then
+            sudo apt install -y pipx || { log_warn "pipx no disponible, se omite ytm-player."; return 0; }
+        elif [ "$OS" = "arch" ]; then
+            sudo pacman -S --noconfirm python-pipx || { log_warn "pipx no disponible, se omite ytm-player."; return 0; }
+        fi
+    fi
+    if pipx install ytm-player; then
+        pipx ensurepath >/dev/null 2>&1 || true
+        log_success "ytm-player installed (comando: ytm)"
+    else
+        log_warn "ytm-player falló, se omite."
+    fi
 }
 
 # Ranger config (Catppuccin Mocha)
@@ -429,6 +503,9 @@ main() {
     install_kitty
     install_cava
     install_terminal_browser
+    install_sdkman
+    install_spotify_tui
+    install_ytm_player
     install_ranger_theme
     install_chafa
     set_default_terminal
@@ -444,9 +521,11 @@ main() {
     echo "  Core: fzf, starship, timg, tmux, mpd, playerctl, 7zip, gh, hstr"
     echo "  ASCII: cmatrix, pipes-sh, cbonsai, figlet, lolcat (+asciiquarium solo Arch)"
     echo "  Música: spotify-player, rmpc, termusic (solo Arch, en Debian se omiten)"
+    echo "  Música extra: spotify-tui (binario release), ytm-player (pipx/PyPI)"
     echo "  File manager: yazi (Arch, desde repo) / lf (Debian, desde repo)"
     echo "  Reproductor C: kew (desde repo)"
-    echo "  Terminal: kitty (por defecto, TERMINAL=kitty), cava, chafa"
+    echo "  Terminal: kitty (por defecto, TERMINAL=kitty), cava, chafa, terminal-browser"
+    echo "  Dev: SDKMAN! (instalador oficial)"
     echo "  Other: TPM (git clone, sin compilar), fastfetch, bash-completion, JetBrainsMono (Nerd en Arch / normal en Debian)"
     echo ""
     echo "Next steps:"
