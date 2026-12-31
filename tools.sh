@@ -362,6 +362,89 @@ install_spotify_tui() {
     rm -rf "$tmp"
 }
 
+# Lenguajes de programación
+install_dev_languages() {
+    log_info "Installing programming languages (java, lua, node, bun, bash, powershell)..."
+
+    # Bash (normalmente ya está instalado)
+    if command -v bash >/dev/null 2>&1; then
+        log_info "bash already installed"
+    else
+        if [ "$OS" = "debian" ]; then sudo apt install -y bash || log_warn "bash falló"; 
+        elif [ "$OS" = "arch" ]; then sudo pacman -S --noconfirm bash || log_warn "bash falló"; fi
+    fi
+
+    # Java (JDK)
+    if command -v java >/dev/null 2>&1; then
+        log_info "java already installed"
+    else
+        if [ "$OS" = "debian" ]; then
+            sudo apt install -y default-jdk && log_success "Java (default-jdk) installed" || log_warn "Java falló, se omite."
+        elif [ "$OS" = "arch" ]; then
+            sudo pacman -S --noconfirm jdk-openjdk && log_success "Java (jdk-openjdk) installed" || log_warn "Java falló, se omite."
+        fi
+    fi
+
+    # Lua
+    if command -v lua >/dev/null 2>&1 || command -v lua5.4 >/dev/null 2>&1; then
+        log_info "lua already installed"
+    else
+        if [ "$OS" = "debian" ]; then
+            sudo apt install -y lua5.4 && log_success "Lua installed" || log_warn "Lua falló, se omite."
+        elif [ "$OS" = "arch" ]; then
+            sudo pacman -S --noconfirm lua && log_success "Lua installed" || log_warn "Lua falló, se omite."
+        fi
+    fi
+
+    # Node.js + npm
+    if command -v node >/dev/null 2>&1; then
+        log_info "node already installed"
+    else
+        if [ "$OS" = "debian" ]; then
+            sudo apt install -y nodejs npm && log_success "Node.js/npm installed" || log_warn "Node.js/npm falló, se omite."
+        elif [ "$OS" = "arch" ]; then
+            sudo pacman -S --noconfirm nodejs npm && log_success "Node.js/npm installed" || log_warn "Node.js/npm falló, se omite."
+        fi
+    fi
+
+    # Bun (instalador oficial; excepción a "solo repos")
+    if command -v bun >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/bun" ]; then
+        log_info "bun already installed"
+    else
+        log_info "Installing bun (official installer)..."
+        if curl -fsSL https://bun.sh/install | bash; then
+            log_success "bun installed (reinicia terminal o source ~/.bashrc)"
+        else
+            log_warn "bun falló, se omite."
+        fi
+    fi
+
+    # PowerShell
+    if command -v pwsh >/dev/null 2>&1; then
+        log_info "PowerShell already installed"
+    else
+        log_info "Installing PowerShell..."
+        if [ "$OS" = "debian" ]; then
+            if sudo apt install -y powershell; then
+                log_success "PowerShell installed"
+            else
+                log_warn "PowerShell no está en repos configurados. Intentando configurar repo de Microsoft..."
+                sudo apt install -y wget apt-transport-https software-properties-common \
+                    && wget -q "https://packages.microsoft.com/config/debian/$(. /etc/os-release && echo $VERSION_ID)/packages-microsoft-prod.deb" -O /tmp/packages-microsoft-prod.deb \
+                    && sudo dpkg -i /tmp/packages-microsoft-prod.deb \
+                    && rm -f /tmp/packages-microsoft-prod.deb \
+                    && sudo apt update \
+                    && sudo apt install -y powershell \
+                    && log_success "PowerShell installed" \
+                    || log_warn "PowerShell falló, se omite."
+            fi
+        elif [ "$OS" = "arch" ]; then
+            # powershell puede estar en repos oficiales o no; intenta pacman
+            sudo pacman -S --noconfirm powershell && log_success "PowerShell installed" || log_warn "PowerShell falló (puede requerir AUR), se omite."
+        fi
+    fi
+}
+
 # ytm-player (YouTube Music TUI; se instala con pipx desde PyPI)
 install_ytm_player() {
     if command -v ytm >/dev/null 2>&1; then
@@ -522,6 +605,7 @@ main() {
     install_cava
     install_terminal_browser
     install_sdkman
+    install_dev_languages
     install_spotify_tui
     install_ytm_player
     install_obs
@@ -546,6 +630,7 @@ main() {
     echo "  Terminal: kitty (por defecto, TERMINAL=kitty), cava, chafa, terminal-browser"
     echo "  Media: OBS Studio"
     echo "  Dev: SDKMAN! (instalador oficial)"
+    echo "  Lenguajes: Java, Lua, Node.js/npm, Bun, Bash, PowerShell"
     echo "  Other: TPM (git clone, sin compilar), fastfetch, bash-completion, JetBrainsMono (Nerd en Arch / normal en Debian)"
     echo ""
     echo "Next steps:"
