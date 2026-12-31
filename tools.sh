@@ -416,6 +416,24 @@ install_cava() {
     fi
 }
 
+# Install OBS Studio
+install_obs() {
+    if command -v obs >/dev/null 2>&1; then
+        log_info "OBS Studio already installed"
+        return 0
+    fi
+    log_info "Installing OBS Studio..."
+    if [ "$OS" = "debian" ]; then
+        sudo apt install -y obs-studio \
+            && log_success "OBS Studio installed" \
+            || log_warn "OBS Studio falló, se omite."
+    elif [ "$OS" = "arch" ]; then
+        sudo pacman -S --noconfirm obs-studio \
+            && log_success "OBS Studio installed" \
+            || log_warn "OBS Studio falló, se omite."
+    fi
+}
+
 # Install chafa (imagen -> texto: logos png/gif de fastfetch en cualquier terminal)
 install_chafa() {
     if command -v chafa &> /dev/null; then
@@ -506,6 +524,7 @@ main() {
     install_sdkman
     install_spotify_tui
     install_ytm_player
+    install_obs
     install_ranger_theme
     install_chafa
     set_default_terminal
@@ -525,6 +544,7 @@ main() {
     echo "  File manager: yazi (Arch, desde repo) / lf (Debian, desde repo)"
     echo "  Reproductor C: kew (desde repo)"
     echo "  Terminal: kitty (por defecto, TERMINAL=kitty), cava, chafa, terminal-browser"
+    echo "  Media: OBS Studio"
     echo "  Dev: SDKMAN! (instalador oficial)"
     echo "  Other: TPM (git clone, sin compilar), fastfetch, bash-completion, JetBrainsMono (Nerd en Arch / normal en Debian)"
     echo ""
