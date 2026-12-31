@@ -86,9 +86,11 @@ tmux, fastfetch, yazi (Arch) / lf (Debian), pipes.sh, cmatrix, cbonsai,
 figlet, lolcat, chafa, TPM (`~/.tmux/plugins/tpm`), fuentes y completion de
 bash. También instala (instaladores oficiales/binarios): terminal-browser,
 SDKMAN!, spotify-tui (release GitHub) y ytm-player (vía pipx). También
-instala OBS Studio (`obs-studio`), Xournal++ (`xournalpp`) y lenguajes (Java,
-Lua, Node.js/npm, Bash, PowerShell desde repos; Bun vía instalador oficial).
-En Debian no instala la fuente Nerd por no estar en `apt`.
+instala OBS Studio (`obs-studio`), Xournal++ (`xournalpp`), lenguajes (Java,
+Lua, Node.js/npm, Bash, PowerShell desde repos; Bun vía instalador oficial) y
+herramientas full-stack (posting, atac, xh/httpie, harlequin, pgcli/mycli/litecli,
+lazydocker, k9s, dive, fx, yq, grpcurl, glow, etc.). En Debian no instala la
+fuente Nerd por no estar en `apt`.
 
 ## Ejemplos
 

@@ -499,6 +499,109 @@ install_cava() {
     fi
 }
 
+# Full-stack terminal tools (APIs, DB, Docker, etc.)
+install_fullstack_tools() {
+    log_info "Installing full-stack terminal tools..."
+
+    # Paquetes por repo (nombres pueden variar por distro)
+    if [ "$OS" = "debian" ]; then
+        for pkg in httpie xh jq yq glow pgcli mycli litecli curlie grpcurl bandwhich; do
+            sudo apt install -y "$pkg" || log_warn "$pkg no disponible/falló, se omite."
+        done
+        # bottom/lazydocker/k9s/dive/atac no siempre en apt
+    elif [ "$OS" = "arch" ]; then
+        for pkg in httpie xh jq go-yq glow pgcli mycli litecli grpcurl lazydocker k9s dive bottom bandwhich curlie; do
+            sudo pacman -S --noconfirm "$pkg" || log_warn "$pkg no disponible/falló, se omite."
+        done
+    fi
+
+    # Herramientas Python vía pipx (posting, harlequin)
+    if ! command -v pipx >/dev/null 2>&1; then
+        if [ "$OS" = "debian" ]; then sudo apt install -y pipx || true; fi
+        if [ "$OS" = "arch" ]; then sudo pacman -S --noconfirm python-pipx || true; fi
+    fi
+    if command -v pipx >/dev/null 2>&1; then
+        command -v posting >/dev/null 2>&1 || pipx install posting || log_warn "posting falló, se omite."
+        command -v harlequin >/dev/null 2>&1 || pipx install harlequin || log_warn "harlequin falló, se omite."
+    else
+        log_warn "pipx no disponible; se omiten posting/harlequin."
+    fi
+
+    # fx (JSON viewer) vía npm si existe
+    if command -v fx >/dev/null 2>&1; then
+        log_info "fx already installed"
+    elif command -v npm >/dev/null 2>&1; then
+        sudo npm install -g fx 2>/dev/null || npm install -g fx 2>/dev/null || log_warn "fx falló, se omite."
+    else
+        log_warn "npm no disponible; se omite fx."
+    fi
+
+
+    # lazydocker
+    if ! command -v lazydocker >/dev/null 2>&1; then
+        log_info "Installing lazydocker..."
+        curl -fsSL https://raw.githubusercontent.com/jesseduffield/lazydocker/master/scripts/install_update_linux.sh | bash 2>/dev/null \
+            && log_success "lazydocker installed" || log_warn "lazydocker falló, se omite."
+    else
+        log_info "lazydocker already installed"
+    fi
+
+    # k9s
+    if ! command -v k9s >/dev/null 2>&1; then
+        log_info "Installing k9s..."
+        local tmp; tmp="$(mktemp -d)"
+        local arch; arch="$(uname -m)"; case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+        local url="https://github.com/derailed/k9s/releases/latest/download/k9s_Linux_${arch}.tar.gz"
+        if curl -fsSL "$url" -o "$tmp/k9s.tar.gz" && tar -xzf "$tmp/k9s.tar.gz" -C "$tmp" k9s; then
+            sudo install -m 0755 "$tmp/k9s" /usr/local/bin/k9s && log_success "k9s installed" || { mkdir -p "$HOME/.local/bin" && install -m 0755 "$tmp/k9s" "$HOME/.local/bin/k9s" && log_success "k9s installed to ~/.local/bin"; }
+        else
+            log_warn "k9s falló, se omite."
+        fi
+        rm -rf "$tmp"
+    else
+        log_info "k9s already installed"
+    fi
+
+    # dive
+    if ! command -v dive >/dev/null 2>&1; then
+        log_info "Installing dive..."
+        local tmp; tmp="$(mktemp -d)"
+        local arch; arch="$(uname -m)"; case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+        local ver; ver="$(curl -fsSL https://api.github.com/repos/wagoodman/dive/releases/latest | grep -Po '"tag_name":\s*"v\K[^"]+' | head -1)"
+        if [ -n "$ver" ] && curl -fsSL "https://github.com/wagoodman/dive/releases/download/v${ver}/dive_${ver}_linux_${arch}.tar.gz" -o "$tmp/dive.tar.gz" \
+            && tar -xzf "$tmp/dive.tar.gz" -C "$tmp" dive; then
+            sudo install -m 0755 "$tmp/dive" /usr/local/bin/dive && log_success "dive installed" || { mkdir -p "$HOME/.local/bin" && install -m 0755 "$tmp/dive" "$HOME/.local/bin/dive" && log_success "dive installed to ~/.local/bin"; }
+        else
+            log_warn "dive falló, se omite."
+        fi
+        rm -rf "$tmp"
+    else
+        log_info "dive already installed"
+    fi
+
+    # atac (TUI API client)
+    if ! command -v atac >/dev/null 2>&1; then
+        log_info "Installing atac..."
+        local tmp; tmp="$(mktemp -d)"
+        local arch; arch="$(uname -m)"; case "$arch" in x86_64) arch=x86_64 ;; aarch64) arch=aarch64 ;; esac
+        local ver; ver="$(curl -fsSL https://api.github.com/repos/Julien-cpsn/ATAC/releases/latest | grep -Po '"tag_name":\s*"v\K[^"]+' | head -1)"
+        if [ -n "$ver" ] && curl -fsSL "https://github.com/Julien-cpsn/ATAC/releases/download/v${ver}/atac-v${ver}-${arch}-unknown-linux-gnu.tar.gz" -o "$tmp/atac.tar.gz" \
+            && tar -xzf "$tmp/atac.tar.gz" -C "$tmp"; then
+            local bin; bin="$(find "$tmp" -type f -name 'atac' | head -1)"
+            if [ -n "$bin" ]; then
+                sudo install -m 0755 "$bin" /usr/local/bin/atac && log_success "atac installed" || { mkdir -p "$HOME/.local/bin" && install -m 0755 "$bin" "$HOME/.local/bin/atac" && log_success "atac installed to ~/.local/bin"; }
+            else
+                log_warn "atac: binario no encontrado en el paquete."
+            fi
+        else
+            log_warn "atac falló, se omite."
+        fi
+        rm -rf "$tmp"
+    else
+        log_info "atac already installed"
+    fi
+}
+
 # Install Xournal++ (PDF viewer/annotator)
 install_xournalpp() {
     if command -v xournalpp >/dev/null 2>&1; then
@@ -624,6 +727,7 @@ main() {
     install_terminal_browser
     install_sdkman
     install_dev_languages
+    install_fullstack_tools
     install_spotify_tui
     install_ytm_player
     install_xournalpp
@@ -650,6 +754,7 @@ main() {
     echo "  Media: OBS Studio, Xournal++ (PDF)"
     echo "  Dev: SDKMAN! (instalador oficial)"
     echo "  Lenguajes: Java, Lua, Node.js/npm, Bun, Bash, PowerShell"
+    echo "  Full-stack: posting, atac, xh/httpie, harlequin, pgcli/mycli/litecli, lazydocker, k9s, dive, fx, yq, grpcurl, glow, etc."
     echo "  Other: TPM (git clone, sin compilar), fastfetch, bash-completion, JetBrainsMono (Nerd en Arch / normal en Debian)"
     echo ""
     echo "Next steps:"
