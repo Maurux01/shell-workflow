@@ -499,6 +499,24 @@ install_cava() {
     fi
 }
 
+# Install Xournal++ (PDF viewer/annotator)
+install_xournalpp() {
+    if command -v xournalpp >/dev/null 2>&1; then
+        log_info "Xournal++ already installed"
+        return 0
+    fi
+    log_info "Installing Xournal++..."
+    if [ "$OS" = "debian" ]; then
+        sudo apt install -y xournalpp \
+            && log_success "Xournal++ installed" \
+            || log_warn "Xournal++ falló, se omite."
+    elif [ "$OS" = "arch" ]; then
+        sudo pacman -S --noconfirm xournalpp \
+            && log_success "Xournal++ installed" \
+            || log_warn "Xournal++ falló, se omite."
+    fi
+}
+
 # Install OBS Studio
 install_obs() {
     if command -v obs >/dev/null 2>&1; then
@@ -608,6 +626,7 @@ main() {
     install_dev_languages
     install_spotify_tui
     install_ytm_player
+    install_xournalpp
     install_obs
     install_ranger_theme
     install_chafa
@@ -628,7 +647,7 @@ main() {
     echo "  File manager: yazi (Arch, desde repo) / lf (Debian, desde repo)"
     echo "  Reproductor C: kew (desde repo)"
     echo "  Terminal: kitty (por defecto, TERMINAL=kitty), cava, chafa, terminal-browser"
-    echo "  Media: OBS Studio"
+    echo "  Media: OBS Studio, Xournal++ (PDF)"
     echo "  Dev: SDKMAN! (instalador oficial)"
     echo "  Lenguajes: Java, Lua, Node.js/npm, Bun, Bash, PowerShell"
     echo "  Other: TPM (git clone, sin compilar), fastfetch, bash-completion, JetBrainsMono (Nerd en Arch / normal en Debian)"
