@@ -7,6 +7,7 @@
 #   1. Pregunta si quieres instalar herramientas (tools.sh).
 #      - Si SÍ   -> corre tools.sh y luego copia configs.
 #      - Si NO   -> solo copia/pega configs a sus rutas default.
+#   1b. Pregunta si quieres instalar herramientas Kali (kalitools.sh).
 #   2. Copia y reemplaza CADA archivo de tmux / starship / kitty / fastfetch
 #      a donde debe ir (modos copiar + reemplazar).
 #      - Si la carpeta/archivo default no existe -> la crea.
@@ -31,6 +32,8 @@
 #   ./install.sh --yes            # sobreescribe todo sin preguntar
 #   ./install.sh --with-tools     # corre tools.sh sin preguntar
 #   ./install.sh --skip-tools     # no corre tools.sh sin preguntar
+#   ./install.sh --with-kalitools # corre kalitools.sh sin preguntar
+#   ./install.sh --skip-kalitools # no corre kalitools.sh sin preguntar
 #   ./install.sh --only=fastfetch # solo instala ese módulo
 #   ./install.sh --no-sudo        # copia configs sin exigir sudo (útil desde i3dots)
 #   ./install.sh -h | --help
@@ -48,6 +51,7 @@ REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd
 AUTO_YES=0
 NO_SUDO=0       # 1 = no exigir sudo (solo copiar configs)
 WITH_TOOLS=""   # "" = preguntar, "yes"/"no" = forzado
+WITH_KALITOOLS="" # "" = preguntar, "yes"/"no" = forzado
 ONLY=""         # "" = todo, o lista separada por comas: tmux,starship,kitty,cava,fastfetch,bashrc,randomizer
 CANCELLED=0
 
@@ -62,6 +66,8 @@ for arg in "$@"; do
         --no-sudo) NO_SUDO=1 ;;
         --with-tools) WITH_TOOLS="yes" ;;
         --skip-tools|--no-tools) WITH_TOOLS="no" ;;
+        --with-kalitools) WITH_KALITOOLS="yes" ;;
+        --skip-kalitools|--no-kalitools) WITH_KALITOOLS="no" ;;
         --only=*) ONLY="${arg#--only=}" ;;
     esac
 done
@@ -244,6 +250,36 @@ maybe_run_tools() {
     fi
 }
 
+# ── Paso 1b: ¿instalar herramientas Kali? ───────────────────
+maybe_run_kalitools() {
+    wants_module "kalitools" || { log_info "--only: salto kalitools.sh"; return 0; }
+    local run_it=0
+    if [[ "$WITH_KALITOOLS" == "yes" ]]; then
+        run_it=1
+    elif [[ "$WITH_KALITOOLS" == "no" ]]; then
+        run_it=0
+    else
+        echo ""
+        echo "¿Quieres instalar las herramientas de Kali/seguridad (kalitools.sh)?"
+        echo "(lnav, jq, tshark, nmap, btop, ripgrep, bat, etc.)"
+        if ask_yes_no "  Instalar kalitools.sh" "n"; then run_it=1; fi
+    fi
+    if (( run_it )); then
+        if [[ ! -f "$REPO_DIR/kalitools.sh" ]]; then
+            log_error "No existe $REPO_DIR/kalitools.sh, no puedo instalar herramientas Kali."
+            exit 1
+        fi
+        log_info "Corriendo kalitools.sh (requiere sudo/root) ..."
+        if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+            sudo bash "$REPO_DIR/kalitools.sh" || { log_error "kalitools.sh falló."; exit 1; }
+        else
+            bash "$REPO_DIR/kalitools.sh" || { log_error "kalitools.sh falló."; exit 1; }
+        fi
+    else
+        log_info "Salto kalitools.sh."
+    fi
+}
+
 # ── Paso 2: módulos simples ──────────────────────────────────
 install_tmux() {
     wants_module "tmux" || return 0
@@ -400,7 +436,14 @@ ensure_sudo() {
     command -v sudo >/dev/null 2>&1 || return 0
     if (( EUID == 0 )); then return 0; fi
     # Sin herramientas que instalar, sudo no es necesario: solo copiamos configs.
-    if (( NO_SUDO )) || [[ "$WITH_TOOLS" == "no" ]] || ! wants_module "tools"; then
+    local need_tools=0 need_kali=0
+    if (( ! NO_SUDO )) && wants_module "tools" && [[ "$WITH_TOOLS" != "no" ]]; then
+        need_tools=1
+    fi
+    if (( ! NO_SUDO )) && wants_module "kalitools" && [[ "$WITH_KALITOOLS" != "no" ]]; then
+        need_kali=1
+    fi
+    if (( ! need_tools && ! need_kali )); then
         log_info "Sin instalación de paquetes: no se necesita sudo."
         return 0
     fi
@@ -421,6 +464,8 @@ main() {
     echo ""
 
     maybe_run_tools
+    echo ""
+    maybe_run_kalitools
     echo ""
     install_tmux
     echo ""
