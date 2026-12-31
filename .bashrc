@@ -131,6 +131,7 @@ alias install='sudo apt install'
 alias r='reboot'
 alias q='exit'
 alias c='clear'
+command -v batcat >/dev/null 2>&1 && ! command -v bat >/dev/null 2>&1 && alias bat='batcat'
 
 
 # Navigation and file aliases
