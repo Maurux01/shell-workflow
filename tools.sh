@@ -505,12 +505,12 @@ install_fullstack_tools() {
 
     # Paquetes por repo (nombres pueden variar por distro)
     if [ "$OS" = "debian" ]; then
-        for pkg in httpie xh jq yq glow pgcli mycli litecli curlie grpcurl bandwhich; do
+        for pkg in httpie xh jq yq glow pgcli mycli litecli curlie grpcurl bandwhich lazygit; do
             sudo apt install -y "$pkg" || log_warn "$pkg no disponible/falló, se omite."
         done
         # bottom/lazydocker/k9s/dive/atac no siempre en apt
     elif [ "$OS" = "arch" ]; then
-        for pkg in httpie xh jq go-yq glow pgcli mycli litecli grpcurl lazydocker k9s dive bottom bandwhich curlie; do
+        for pkg in httpie xh jq go-yq glow pgcli mycli litecli grpcurl lazydocker k9s dive bottom bandwhich curlie lazygit; do
             sudo pacman -S --noconfirm "$pkg" || log_warn "$pkg no disponible/falló, se omite."
         done
     fi
@@ -599,6 +599,23 @@ install_fullstack_tools() {
         rm -rf "$tmp"
     else
         log_info "atac already installed"
+    fi
+
+    # lazysql (TUI SQL client)
+    if ! command -v lazysql >/dev/null 2>&1; then
+        log_info "Installing lazysql..."
+        local tmp; tmp="$(mktemp -d)"
+        local arch; arch="$(uname -m)"; case "$arch" in x86_64) arch=x86_64 ;; aarch64) arch=arm64 ;; esac
+        local ver; ver="$(curl -fsSL https://api.github.com/repos/jorgerojas26/lazysql/releases/latest | grep -Po '"tag_name":\s*"v?\K[^"]+' | head -1)"
+        if [ -n "$ver" ] && curl -fsSL "https://github.com/jorgerojas26/lazysql/releases/download/v${ver}/lazysql_Linux_${arch}.tar.gz" -o "$tmp/lazysql.tar.gz" \
+            && tar -xzf "$tmp/lazysql.tar.gz" -C "$tmp" lazysql; then
+            sudo install -m 0755 "$tmp/lazysql" /usr/local/bin/lazysql && log_success "lazysql installed" || { mkdir -p "$HOME/.local/bin" && install -m 0755 "$tmp/lazysql" "$HOME/.local/bin/lazysql" && log_success "lazysql installed to ~/.local/bin"; }
+        else
+            log_warn "lazysql falló, se omite."
+        fi
+        rm -rf "$tmp"
+    else
+        log_info "lazysql already installed"
     fi
 }
 
@@ -806,7 +823,7 @@ main() {
     echo "  Apps: Insomnia, Discord, DBeaver"
     echo "  Dev: SDKMAN! (instalador oficial)"
     echo "  Lenguajes: Java, Lua, Node.js/npm, Bun, Bash, PowerShell"
-    echo "  Full-stack: posting, atac, xh/httpie, harlequin, pgcli/mycli/litecli, lazydocker, k9s, dive, fx, yq, grpcurl, glow, etc."
+    echo "  Full-stack: posting, atac, xh/httpie, harlequin, pgcli/mycli/litecli, lazydocker, k9s, dive, fx, yq, grpcurl, glow, lazygit, lazysql, etc."
     echo "  Other: TPM (git clone, sin compilar), fastfetch, bash-completion, JetBrainsMono (Nerd en Arch / normal en Debian)"
     echo ""
     echo "Next steps:"

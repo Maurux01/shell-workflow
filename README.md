@@ -89,7 +89,7 @@ SDKMAN!, spotify-tui (release GitHub) y ytm-player (vía pipx). También
 instala OBS Studio (`obs-studio`), Xournal++ (`xournalpp`), lenguajes (Java,
 Lua, Node.js/npm, Bash, PowerShell desde repos; Bun vía instalador oficial),
 herramientas full-stack (posting, atac, xh/httpie, harlequin, pgcli/mycli/litecli,
-lazydocker, k9s, dive, fx, yq, grpcurl, glow, etc.) y apps (Insomnia, Discord,
+lazydocker, k9s, dive, fx, yq, grpcurl, glow, lazygit, lazysql, etc.) y apps (Insomnia, Discord,
 DBeaver). En Debian no instala la fuente Nerd por no estar en `apt`.
 
 ## Ejemplos
