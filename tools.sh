@@ -602,6 +602,56 @@ install_fullstack_tools() {
     fi
 }
 
+# Apps de escritorio (API/DB/comunicación)
+install_desktop_apps() {
+    log_info "Installing desktop apps (Insomnia, Discord, DBeaver)..."
+
+    # DBeaver CE
+    if command -v dbeaver >/dev/null 2>&1; then
+        log_info "DBeaver already installed"
+    else
+        if [ "$OS" = "debian" ]; then
+            sudo apt install -y dbeaver-ce && log_success "DBeaver installed" || log_warn "DBeaver falló, se omite."
+        elif [ "$OS" = "arch" ]; then
+            sudo pacman -S --noconfirm dbeaver || log_warn "DBeaver falló, se omite."
+        fi
+    fi
+
+    # Discord
+    if command -v discord >/dev/null 2>&1; then
+        log_info "Discord already installed"
+    else
+        if [ "$OS" = "debian" ]; then
+            local tmp; tmp="$(mktemp -d)"
+            if curl -fL "https://discord.com/api/download?platform=linux&format=deb" -o "$tmp/discord.deb"; then
+                sudo apt install -y "$tmp/discord.deb" && log_success "Discord installed" || log_warn "Discord falló, se omite."
+            else
+                log_warn "Discord download falló, se omite."
+            fi
+            rm -rf "$tmp"
+        elif [ "$OS" = "arch" ]; then
+            sudo pacman -S --noconfirm discord && log_success "Discord installed" || log_warn "Discord falló, se omite."
+        fi
+    fi
+
+    # Insomnia
+    if command -v insomnia >/dev/null 2>&1; then
+        log_info "Insomnia already installed"
+    else
+        if [ "$OS" = "debian" ]; then
+            local tmp; tmp="$(mktemp -d)"
+            if curl -fL "https://github.com/Kong/insomnia/releases/latest/download/Insomnia.Core-amd64.deb" -o "$tmp/insomnia.deb"; then
+                sudo apt install -y "$tmp/insomnia.deb" && log_success "Insomnia installed" || log_warn "Insomnia falló, se omite."
+            else
+                log_warn "Insomnia download falló, se omite."
+            fi
+            rm -rf "$tmp"
+        elif [ "$OS" = "arch" ]; then
+            sudo pacman -S --noconfirm insomnia && log_success "Insomnia installed" || log_warn "Insomnia falló (puede requerir AUR), se omite."
+        fi
+    fi
+}
+
 # Install Xournal++ (PDF viewer/annotator)
 install_xournalpp() {
     if command -v xournalpp >/dev/null 2>&1; then
@@ -728,6 +778,7 @@ main() {
     install_sdkman
     install_dev_languages
     install_fullstack_tools
+    install_desktop_apps
     install_spotify_tui
     install_ytm_player
     install_xournalpp
@@ -752,6 +803,7 @@ main() {
     echo "  Reproductor C: kew (desde repo)"
     echo "  Terminal: kitty (por defecto, TERMINAL=kitty), cava, chafa, terminal-browser"
     echo "  Media: OBS Studio, Xournal++ (PDF)"
+    echo "  Apps: Insomnia, Discord, DBeaver"
     echo "  Dev: SDKMAN! (instalador oficial)"
     echo "  Lenguajes: Java, Lua, Node.js/npm, Bun, Bash, PowerShell"
     echo "  Full-stack: posting, atac, xh/httpie, harlequin, pgcli/mycli/litecli, lazydocker, k9s, dive, fx, yq, grpcurl, glow, etc."
