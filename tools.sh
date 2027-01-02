@@ -79,6 +79,7 @@ install_core_tools() {
             gh \
             hstr \
             cmatrix \
+            tty-clock \
             python3-rich \
             figlet \
             lolcat \
@@ -107,6 +108,7 @@ install_core_tools() {
             github-cli \
             hstr \
             cmatrix \
+            tty-clock \
             python-rich \
             figlet \
             lolcat \
@@ -813,7 +815,7 @@ main() {
     echo ""
     echo "Installed tools (solo repos, nada compilado):"
     echo "  Core: fzf, starship, timg, tmux, mpd, playerctl, 7zip, gh, hstr"
-    echo "  ASCII: cmatrix, pipes-sh, cbonsai, figlet, lolcat (+asciiquarium solo Arch)"
+    echo "  ASCII: cmatrix, tty-clock, pipes-sh, cbonsai, figlet, lolcat (+asciiquarium solo Arch)"
     echo "  Música: spotify-player, rmpc, termusic (solo Arch, en Debian se omiten)"
     echo "  Música extra: spotify-tui (binario release), ytm-player (pipx/PyPI)"
     echo "  File manager: yazi (Arch, desde repo) / lf (Debian, desde repo)"
