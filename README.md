@@ -82,7 +82,7 @@ Con `--yes`, todas esas respuestas se asumen `s`.
 | `.bashrc` | Reemplaza `~/.bashrc`; el anterior se guarda en `~/.bashrc.bak`. |
 
 `tools.sh` (opcional) instala desde los repositorios oficiales: fzf, starship,
-tmux, fastfetch, yazi (Arch) / lf (Debian), pipes.sh, cmatrix, tty-clock, cbonsai,
+tmux, fastfetch, yazi (Arch) / lf (Debian), pipes.sh, cmatrix, tty-clock, cbonsai, nyancat, sl, hollywood, nsnake, ninvaders, bastet, nudoku, asciinema,
 figlet, lolcat, chafa, TPM (`~/.tmux/plugins/tpm`), fuentes y completion de
 bash. También instala (instaladores oficiales/binarios): terminal-browser,
 SDKMAN!, spotify-tui (release GitHub) y ytm-player (vía pipx). También

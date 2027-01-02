@@ -127,29 +127,30 @@ install_ascii_tools() {
     log_info "Installing ASCII terminal utilities..."
     
     if [ "$OS" = "debian" ]; then
-        # asciiquarium NO existe en repos Debian -> se omite.
         # OJO: en Debian el paquete se llama pipes-sh (con guion).
-        # cbonsai y pipes-sh SÍ están en repos trixie -> solo apt, nada compilado.
-        sudo apt install -y \
-            cmatrix \
-            figlet \
-            toilet \
-            lolcat \
-            pipes-sh \
-            cbonsai \
-        || log_warn "Algún paquete ASCII falló, sigo igual."
-        log_warn "asciiquarium no está en repos Debian, se omite."
+        for pkg in cmatrix tty-clock figlet toilet lolcat pipes-sh cbonsai nyancat sl hollywood ninvaders nsnake bastet nudoku asciinema; do
+            sudo apt install -y "$pkg" || log_warn "$pkg no disponible/falló, se omite."
+        done
+        # pueden no estar en todos los repos
+        for pkg in asciiquarium; do
+            sudo apt install -y "$pkg" 2>/dev/null || log_warn "$pkg no disponible, se omite."
+        done
         
     elif [ "$OS" = "arch" ]; then
-        sudo pacman -S --noconfirm \
-            cmatrix \
-            figlet \
-            toilet \
-            lolcat \
-            asciiquarium \
-            pipes.sh \
-            cbonsai \
-        || log_warn "Algún paquete ASCII falló, sigo igual."
+        for pkg in cmatrix tty-clock figlet toilet lolcat asciiquarium pipes.sh cbonsai nyancat sl hollywood ninvaders nsnake bastet nudoku asciinema; do
+            sudo pacman -S --noconfirm "$pkg" || log_warn "$pkg no disponible/falló, se omite."
+        done
+    fi
+
+    # unimatrix (pipx/pip) - estilo matrix
+    if ! command -v unimatrix >/dev/null 2>&1; then
+        if command -v pipx >/dev/null 2>&1; then
+            pipx install unimatrix || log_warn "unimatrix falló, se omite."
+        elif command -v python3 >/dev/null 2>&1; then
+            python3 -m pip install --user unimatrix 2>/dev/null || log_warn "unimatrix falló, se omite."
+        fi
+    else
+        log_info "unimatrix already installed"
     fi
 }
 
@@ -815,7 +816,7 @@ main() {
     echo ""
     echo "Installed tools (solo repos, nada compilado):"
     echo "  Core: fzf, starship, timg, tmux, mpd, playerctl, 7zip, gh, hstr"
-    echo "  ASCII: cmatrix, tty-clock, pipes-sh, cbonsai, figlet, lolcat (+asciiquarium solo Arch)"
+    echo "  ASCII/fun: cmatrix, tty-clock, pipes.sh, cbonsai, figlet, lolcat, nyancat, sl, hollywood, unimatrix, asciiquarium, nsnake, ninvaders, bastet, nudoku, asciinema"
     echo "  Música: spotify-player, rmpc, termusic (solo Arch, en Debian se omiten)"
     echo "  Música extra: spotify-tui (binario release), ytm-player (pipx/PyPI)"
     echo "  File manager: yazi (Arch, desde repo) / lf (Debian, desde repo)"
